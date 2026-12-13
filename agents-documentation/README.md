@@ -34,8 +34,9 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite
+- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite, tests closing Contesta's audit gaps
 - PaulBlart: security review of 1.1.0
 - Lawra: licensing review and licence wording
 - Commela: comments, help and documentation (M3)
-- Contesta: test audits and independent test runs (named in the README credits at the consultant's direction; her audit is still to come, so confirm it happened before release)
+- Contesta: test audit and official run of 1.1.0 (green and sound, 69 tests, after Pshelly closed the gaps)
+- Linny: Active Directory lab run with real AD and ImportExcel 7.8.10 (1.1.0)

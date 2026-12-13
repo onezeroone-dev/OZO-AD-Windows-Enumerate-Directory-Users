@@ -2,6 +2,38 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-13 Second pass (handoff)
+
+- Agents: consultant, Linny, Contesta, Pshelly, Commela
+- AD lab run passed (Linny); Contesta audit green and sound with gaps (M10, M11, M12, M14, M21 survived; M07, M20 equivalent), Pshelly added 8 tests (69), re-audit green and sound, all five killed; Commela README note and credits.
+- Next: the human reviews D2-D5 and Linny's two behaviour proposals; merge-release.
+
+
+## 2026-12-13 Credits and Notes (Commela)
+
+- Docs only. README Notes: bullet on `[`/`]` in OutDir (ImportExcel 7.8.10 can't read the report back; source Linny, `claude/labs/ozo-ad-lab.md` and OZO-AD-Active-Users-Report LOG). Credits: Linny added to README and Contributors; Contesta's "audit still to come" replaced; Pshelly's audit-gap tests noted. README test commands match KNOWLEDGE.md. Not committed.
+
+## 2026-12-13 Contesta re-audit
+
+- Official run (uncommitted tests, script at `50800e4`, unelevated): 69/69 passed on WinPS 5.1 and pwsh 7, exit 0 both. M10/M11/M12/M14/M21 each killed on 5.1 and 7 by its new test. Verdict: green and sound, gaps closed. Not committed.
+
+## 2026-12-13 Audit gaps closed (Pshelly)
+
+- Tests only, script unchanged. Fakes: `UserFails`/`GroupFails`. 8 new tests: Get-ADUser/Get-ADGroup failing after Get-ADObject found the object (M10/M11), the same orphaned SID and the same group under two items (M12/M21), an `&` caller's `$LASTEXITCODE` (M14), a disabled user reached only through a group; the wildcard test now checks only `Finance` is listed.
+- 69/69 pass on WinPS 5.1 and pwsh 7, exit 0 both; PSScriptAnalyzer 0 at Warning/Error. Each new test fails against its mutant (temp copies, 5.1 and 7); M13 rerun confirms the `SetShouldExit` guard is tested; KNOWLEDGE.md, the test comment and powershell-pitfalls.md corrected. Contesta's audit not yet rerun. Not committed.
+
+## 2026-12-13 Contesta audit
+
+- Official run at `50800e4`, unelevated: 61/61 passed on WinPS 5.1 and pwsh 7, exit 0 both. Verdict green and sound, with gaps. 25 mutants: 18 killed, 7 survived (M07, M10, M11, M12, M14, M20, M21); missing tests for Pshelly in STATUS.md. The `SetShouldExit` guard is tested after all (M13 killed by 6 tests). Not committed.
+
+## 2026-12-13 AD lab run (Linny)
+
+- Script at `50800e4` (development), run on the AD lab client (Windows 11, WinPS 5.1.26100.1591 and pwsh 7.6.11, RSAT AD 1.0.1.0, ImportExcel 7.8.10, OZO 1.9.1, OZOAD 1.1.1, OZOFiles 1.2.0, OZOLogger 1.2.1) against `contoso.com`. Test objects in a temporary OU, deleted afterwards. **All checks pass** on 5.1 and 7.
+- `Get-ADObject -LDAPFilter "(objectSid=<sid>)"`: user SID -> `user lt-user1`, group SID -> `group LT Group A`; deleted user's SID and a foreign SID (`S-1-5-21-1111111111-2222222222-3333333333-1001`) -> `$null`, no error. Both land on Invalid Objects with "No object with this SID was found in the domain...".
+- `Get-ADUser -Identity <ADPrincipal from Get-ADGroupMember -Recursive>`: works for users (incl. a user nested through a second group). A **computer** member fails ("Cannot find an object with identity: 'CN=WIN-4AEOJJVTM8K,...'"); the script notes it on Item Detail and carries on (expected; computers aren't listed anywhere else).
+- Exit codes, `-File`: success 0 (`powershell.exe`, `pwsh`); bad OutDir 1/1; missing Path 1/1. Control: the same copy with `$Host.SetShouldExit(1)` removed exits **0** on failure under both, so the guard is needed and works.
+- End-to-end on a 5-item tree: sheets Item Detail, Users, Groups, Invalid Objects as expected; item `=1+1` stored as a string, 0 formula cells. OutDir `Out [x]` (brackets) works, all four sheets written. Disabled users appear on both Users and Invalid Objects (as 1.0.0's filter does; noted for Pshelly).
+
 ## 2026-12-13 (handoff)
 
 - Agents: consultant, Pshelly, PaulBlart, Lawra, Commela

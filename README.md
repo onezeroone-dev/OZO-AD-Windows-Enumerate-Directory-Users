@@ -91,6 +91,7 @@ The script writes no objects to the pipeline. It writes one Excel workbook to `O
 - The script changes nothing in Active Directory or on the file system, apart from writing the workbook and a temporary file that checks `OutDir` is writable. It reports only what the account running it can read.
 - Messages are logged even with `-WhatIf`, because writing to the event log doesn't support it.
 - Item names and Active Directory values that start with `=`, `+`, `-` or `@` are written as plain text, so Excel never runs them as formulas.
+- If the output folder's name contains `[` or `]`, the report is written normally and Excel opens it, but ImportExcel 7.8.10 can't read it back: `Import-Excel` and `Open-ExcelPackage` treat the path as a wildcard pattern and report that the file can't be found.
 
 ## Personal data
 The workbook lists the names, account names and email addresses of everyone with access to the items under `Path`, and the event log holds paths and group names. Whoever runs the script is responsible for this data: make sure there is a lawful basis for collecting it, keep the workbook where only the people doing the review can open it, and delete it once the review is done. The script sends nothing anywhere else, and its author receives none of this data.
@@ -123,4 +124,4 @@ Microsoft, Active Directory, Excel, PowerShell and Windows are trademarks of the
 ## Acknowledgements
 Special thanks to my employer, [Sonic Healthcare USA](https://sonichealthcareusa.com), who supports the growth of my PowerShell skillset and enables me to contribute portions of my work product to the PowerShell community.
 
-This project was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell code and tests), PaulBlart (security review), Commela (comments and documentation), Contesta (test audits and independent test runs) and Lawra (licensing review). The consultant and the agents are all Claude, run through Claude Code with different instructions. The maintainer, Andy Lievertz, directed and reviewed all of this work and remains responsible for it.
+This project was developed with Claude (Anthropic) through Claude Code, working as a consultant alongside the agents Pshelly (PowerShell code and tests), PaulBlart (security review), Commela (comments and documentation), Contesta (test audits and independent test runs), Linny (Active Directory lab testing) and Lawra (licensing review). The consultant and the agents are all Claude, run through Claude Code with different instructions. The maintainer, Andy Lievertz, directed and reviewed all of this work and remains responsible for it.

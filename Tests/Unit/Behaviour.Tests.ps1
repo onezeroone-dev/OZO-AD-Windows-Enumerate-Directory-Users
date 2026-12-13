@@ -107,6 +107,71 @@ Describe "Invalid Objects sheet" {
     It "looks SIDs up with an LDAP filter on objectSid" {
         @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADObject" } | ForEach-Object { $_.Data.LDAPFilter }) | Should -Contain "(objectSid=S-1-5-21-9-9-9-1500)"
     }
+    It "lists a SID found under two items only once" {
+        $Run = Invoke-OZOScriptUnderTest -Items @("Finance", "Archive") -State @{
+            Directory = $script:Directory
+            Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-9-9-9-1500") }; Archive = @{ SIDs = @("S-1-5-21-9-9-9-1500") } }
+        }
+        $Run.ExitCode | Should -Be 0
+        $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-9-9-9-1500" })
+        $Rows.Count | Should -Be 1
+    }
+    It "lists a disabled user reached only through a group on both the Users and Invalid Objects sheets" {
+        $Run = Invoke-OZOScriptUnderTest -State @{
+            Directory = $script:Directory
+            Members   = @{ "S-1-5-21-1-2-3-2001" = @("S-1-5-21-1-2-3-1102", "S-1-5-21-1-2-3-1103") }
+            Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-2001") } }
+        }
+        $Run.ExitCode | Should -Be 0
+        @(Get-OZOTestSheet -Run $Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Contain "ghopper"
+        $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1103" })
+        $Rows.Count | Should -Be 1
+        $Rows[0].Messasges | Should -Be "User is disabled"
+    }
+}
+
+Describe "Users and groups that Get-ADObject finds but can't be read" {
+    BeforeAll {
+        $script:Run = Invoke-OZOScriptUnderTest -State @{
+            Directory  = $script:Directory
+            Members    = $script:Members
+            UserFails  = @("S-1-5-21-1-2-3-1101")
+            GroupFails = @("S-1-5-21-1-2-3-2001")
+            Summaries  = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1101", "S-1-5-21-1-2-3-2001") } }
+        }
+        $script:Invalid = @(Get-OZOTestSheet -Run $script:Run -Name "Invalid Objects")
+    }
+    It "exits with 0, because they are report content, not failures" {
+        $script:Run.ExitCode | Should -Be 0
+    }
+    It "lists the user on Invalid Objects with the Get-ADUser error" {
+        $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1101" })
+        $Rows.Count | Should -Be 1
+        $Rows[0].Messasges | Should -BeLike "Unable to get AD user object. Error message is: A referral was returned*"
+    }
+    It "lists the group on Invalid Objects with the Get-ADGroup error" {
+        $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-2001" })
+        $Rows.Count | Should -Be 1
+        $Rows[0].Messasges | Should -BeLike "Unable to get AD group object. Error message is: A referral was returned*"
+    }
+    It "doesn't expand the group or list its members" {
+        @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADGroupMember" }).Count | Should -Be 0
+        @(Get-OZOTestSheet -Run $script:Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Not -Contain "cbabbage"
+        @(Get-OZOTestSheet -Run $script:Run -Name "Groups").Count | Should -Be 0
+    }
+}
+
+Describe "A group found under two items" {
+    It "lists the group once on Groups and each member once on Users" {
+        $Run = Invoke-OZOScriptUnderTest -Items @("Finance", "Archive") -State @{
+            Directory = $script:Directory
+            Members   = $script:Members
+            Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-2001") }; Archive = @{ SIDs = @("S-1-5-21-1-2-3-2001") } }
+        }
+        $Run.ExitCode | Should -Be 0
+        @(Get-OZOTestSheet -Run $Run -Name "Groups" | ForEach-Object { $_.'Group Name' }) | Should -Be @("Finance Readers")
+        @(Get-OZOTestSheet -Run $Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Be @("cbabbage")
+    }
 }
 
 Describe "Groups whose members can't be read" {
@@ -175,12 +240,31 @@ Describe "Path" {
         $Run = Invoke-OZOScriptUnderTest -Items @("Finance", "Archive") -ArgumentList @("-Path", "{Share}\F*", "-OutDir", "{Out}") -State @{ Directory = $script:Directory }
         $Run.ExitCode | Should -Be 0
         $Run.Sheets.Count | Should -BeGreaterThan 0
+        @(Get-OZOTestSheet -Run $Run -Name "Item Detail" | ForEach-Object { $_.Name }) | Should -Be @("Finance")
     }
     It "[1.0.0 bug] exits with 1 and logs an error when the path doesn't exist" {
         $Run = Invoke-OZOScriptUnderTest -ArgumentList @("-Path", "{Run}\Missing", "-OutDir", "{Out}") -State @{ Directory = $script:Directory }
         $Run.ExitCode | Should -Be 1
         @($Run.Log | Where-Object { $_.Level -eq "Error" } | ForEach-Object { $_.Message }) | Should -Contain ("Path " + (Join-Path -Path $Run.Run -ChildPath "Missing") + " does not exist or is inaccessible.")
         $Run.Sheets.Count | Should -Be 0
+    }
+    It "sets LASTEXITCODE to 1 for a calling script that runs it with the call operator, when the path doesn't exist" {
+        # Only a script started with -File gets the SetShouldExit guard; a calling script relies on exit 1
+        $Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString("N"))
+        $Out = Join-Path -Path $Folder -ChildPath "Out"
+        $null = New-Item -ItemType Directory -Path $Out -Force
+        $State = Join-Path -Path $Folder -ChildPath "state.json"
+        Set-Content -LiteralPath $State -Value (@{ Directory = $script:Directory } | ConvertTo-Json -Depth 6) -Encoding Ascii
+        $Wrapper = Join-Path -Path $Folder -ChildPath "caller.ps1"
+        Set-Content -LiteralPath $Wrapper -Encoding Ascii -Value @(
+            "`$global:LASTEXITCODE = 42",
+            ("& '" + ($script:OZOScriptPath -replace "'", "''") + "' -Path '" + ((Join-Path -Path $Folder -ChildPath "Missing") -replace "'", "''") + "' -OutDir '" + ($Out -replace "'", "''") + "'"),
+            "Write-Output (""LASTEXITCODE="" + `$LASTEXITCODE)",
+            "exit `$LASTEXITCODE"
+        )
+        $Result = Start-OZOTestProcess -Path $Wrapper -LogPath (Join-Path -Path $Folder -ChildPath "calls.log") -StatePath $State -WorkingDirectory $Folder
+        $Result.StdOut | Should -BeLike "*LASTEXITCODE=1*"
+        $Result.ExitCode | Should -Be 1
     }
     It "logs a warning, writes no workbook and exits with 0 when the path holds no items" {
         $Run = Invoke-OZOScriptUnderTest -Items @() -State @{ Directory = $script:Directory }
@@ -311,7 +395,7 @@ Describe "Writing the report" {
         $Run.StdOut | Should -BeLike "*What if:*Export Excel report*"
     }
     It "exits with 1 and reports the error when an unexpected error stops the script" {
-        # Version 1.0.0 also exited with 1 with these fakes; the SetShouldExit guard for the real ImportExcel can't be proven with a fake (powershell-pitfalls.md)
+        # Version 1.0.0 also exited with 1 here; the fakes call a function while loading, as ImportExcel does, so without the SetShouldExit guard this and the other failing -File runs exit with 0
         $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; DateFails = "true" }
         $Run.ExitCode | Should -Be 1
         $Run.StdErr | Should -BeLike "*The date can't be read*"

@@ -10,6 +10,7 @@
     - Members: an object keyed by group SID; each value lists the SIDs that Get-ADGroupMember -Recursive returns.
     - Summaries: an object keyed by the name of an item under Path; each value has SIDs, TotalSizeBytes, Validates (default true), LongPaths (full paths), ProblemPaths (objects with Path and Error) and Throws (true to make Get-OZODirectorySummary throw).
     - LookupFails: SIDs whose Get-ADObject lookup throws. MemberFails: group SIDs whose Get-ADGroupMember throws.
+    - UserFails, GroupFails: SIDs whose Get-ADUser or Get-ADGroup throws, even though Get-ADObject finds the object.
     - UnwritableFolders: Test-OZOPath -Writable returns False for these full paths; * stands for every folder.
     - ExportFails, DateFails: true to make Export-Excel write an error, or Get-OZO8601Date throw.
     - ExportWithoutNoHyperLinkConversion: true to fake an ImportExcel older than 7.8.5, whose Export-Excel has no NoHyperLinkConversion parameter.
@@ -116,6 +117,7 @@ Function Get-ADUser {
     # Like the real one, takes a principal or a SID string, and throws when the user isn't found (computers aren't users here)
     $Sid = If ($Identity -is [OZOFakeADPrincipal]) { $Identity.SID.Value } Else { [String]$Identity }
     Add-FakeRecord -Kind "Lookup" -Name "Get-ADUser" -Data @{ Identity = $Sid; Properties = ($Properties -join ",") }
+    If ((Get-FakeState -Key "UserFails") -contains $Sid) { throw "A referral was returned from the server." }
     $Entry = Get-FakeDirectoryObject -Sid $Sid -Classes @("user")
     $Name = Get-FakeValue -Entry $Entry -Name "Name" -Default $Sid
     return [PSCustomObject]@{
@@ -133,6 +135,7 @@ Function Get-ADGroup {
     [CmdletBinding()]
     Param ([Parameter(Mandatory = $true, Position = 0)]$Identity, [String[]]$Properties)
     Add-FakeRecord -Kind "Lookup" -Name "Get-ADGroup" -Data @{ Identity = [String]$Identity }
+    If ((Get-FakeState -Key "GroupFails") -contains [String]$Identity) { throw "A referral was returned from the server." }
     $Entry = Get-FakeDirectoryObject -Sid ([String]$Identity) -Classes @("group")
     return [PSCustomObject]@{ Name = (Get-FakeValue -Entry $Entry -Name "Name" -Default ([String]$Identity)); SID = [System.Security.Principal.SecurityIdentifier]::new([String]$Identity) }
 }
