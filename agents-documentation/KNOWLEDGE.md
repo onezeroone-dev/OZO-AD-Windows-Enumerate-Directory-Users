@@ -5,8 +5,10 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 
 ## Environment and commands
 
-- There is **no test suite** and no test command yet. Proposed: `Invoke-Pester -Path ./tests -ExcludeTagFilter Lab` from the repo root. **Verified** (2026-12-04): no tests in the repo.
-- Lint: `Invoke-ScriptAnalyzer -Path . -Recurse`. On 2026-12-04 (PSScriptAnalyzer 1.25.0, PowerShell 7.6.10): 6 findings, all `PSAvoidTrailingWhitespace` (Information). **Verified**. It sees little inside classes, where all logic lives. **Inferred**.
+- **Unit tests** (2026-12-13): `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1` and `pwsh -NoProfile -File .\Tests\Invoke-UnitTests.ps1` from the repo root, unelevated. 61 tests (2026-12-13, after L1/L2), all passing on 5.1 and 7 with Pester 6.2.0. **Verified**. `-ScriptPath <copy>` runs them against another copy: against 1.0.0 (`git show 7e7ba69:ozo-ad-windows-enumerate-directory-users.ps1`), 28 fail, including every test titled `[1.0.0 bug]`. **Verified**.
+- **Test design:** the behaviour tests run the real script with `-File` in a child process whose PSModulePath starts with fake ActiveDirectory, ImportExcel, OZO, OZOFiles and OZOLogger modules (`Tests/Support/OZOFakes.psm1`, state in JSON, calls recorded as JSON lines), modelled on OZO-AD-Manage-Delegations. A probe refuses to run the tests unless every faked command resolves to a fake; RSAT ActiveDirectory **is** installed on ZA-XPS-8940 now (1.0.1.0, seen 2026-12-13), so that probe matters. `Script.Tests.ps1` fails if the script calls a command that is neither faked nor on a harmless list.
+- **Known test gaps:** the `SetShouldExit` guard against the ImportExcel exit-code quirk can't be proven with a fake (powershell-pitfalls.md); `Path` that exists but can't be listed isn't tested (needs ACLs); `-Confirm` isn't tested (child runs are `-NonInteractive`); the LDAP filter is checked only for its text, not against AD.
+- Lint (2026-12-13): `Invoke-ScriptAnalyzer -Path . -Recurse -Settings .\PSScriptAnalyzerSettings.psd1` reports 0 at Warning or Error (1.25.0); 4 Information (PSUseOutputTypeCorrectly) in the test fakes only. Old baseline: `Invoke-ScriptAnalyzer -Path . -Recurse`. On 2026-12-04 (PSScriptAnalyzer 1.25.0, PowerShell 7.6.10): 6 findings, all `PSAvoidTrailingWhitespace` (Information). **Verified**. It sees little inside classes, where all logic lives. **Inferred**.
 - Parses cleanly in PowerShell 7.6.10. **Verified** (2026-12-04).
 - On `ZA-XPS-8940` (2026-12-04): OZO 1.7.0, OZOFiles 1.1.0, OZOLogger 1.1.0, Pester 6.2.0, PSScriptAnalyzer 1.25.0 installed; **ActiveDirectory and ImportExcel are not**. **Verified** (`Get-Module -ListAvailable`).
 
@@ -35,3 +37,25 @@ Labels: **Verified** (observed or tested, with evidence) · **Inferred**
 ## Hypotheses to test
 
 - The filter hypothesis and the invalid-SID path above, as mocked unit tests and lab tests.
+
+## Fixed in 1.1.0 (2026-12-13, Pshelly, M2)
+
+Each has a test titled `[1.0.0 bug]` in `Tests/Unit/` that fails on 1.0.0. **Verified** on 5.1 and 7 with the fakes; not lab-tested.
+
+- `-Ideneity` typo: group members now reach the Users sheet.
+- `$this.Validates -eq $false`: now an assignment; unhandled classes go to Invalid Objects.
+- Unresolved SIDs and failed lookups now go to Invalid Objects ("No object with this SID was found in the domain..." / "Unable to get AD object...").
+- `Get-ADGroupMember` and `Get-OZODirectorySummary` failures are caught per group or item and noted on Item Detail; before, the exception escaped the constructor and no workbook was written.
+- **"Total size (GB)" was always 0:** the script read `totalSize`, but OZOFiles has only ever had `totalSizeBytes` (checked in OZOFiles 1.0.0 to 1.2.0 source). **Verified**.
+- Path with `[`/`]` now listed literally; OutDir checked as an existing, writable file-system folder (`Test-OZOPath -Writable -WhatIf:$false`); Path checked to exist.
+- Exit codes 0/1 with the `SetShouldExit` guard from OZO-AD-Manage-Directory-Objects; `-WhatIf`/`-Confirm` around the workbook; PSScriptInfo URIs (`Enumrate`); help and HelpMessage; `Set-StrictMode -Version Latest`.
+- **Strict mode trap found here:** member enumeration such as `$this.childItems.adObjects` throws "property cannot be found" under `Set-StrictMode -Version Latest` when every inner list is empty (5.1 and 7). The script now loops explicitly (`GetADObjects`, `GetSummaryPaths`). **Verified** by probe.
+
+## ImportExcel cell rules (L1, 2026-12-13)
+
+- `Export-Excel` (7.8.10) turns a string starting with `=` into a formula, a well-formed absolute URI into a hyperlink (unless `-NoHyperLinkConversion '*'`, added in 7.8.5) and a number-like string into a number; any other non-string, non-value-type object is written as its `ToString()` text with none of those conversions. The script wraps formula-like strings in a `StringBuilder` for that reason. **Verified** against real 7.8.10 on 5.1 and 7, and in source. The fake `Export-Excel` in `Tests/Support/OZOFakes.psm1` mimics these rules.
+
+## Still open (outside 1.1.0)
+
+- `Get-OZODirectorySummary` treats `[`/`]` in a top-level item's name as wildcards (OZOFiles; documented there). Items with such names get empty summaries. **Inferred** from OZOFiles 1.2.0 source.
+- See DECISIONS.md D4 for proposals awaiting the human.

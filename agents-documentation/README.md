@@ -20,9 +20,11 @@ Approved plans are kept in [plans/](plans/), named
 
 ## Other project docs
 
-- [../README.md](../README.md): description, workbook tabs, prerequisites, installation and parameters.
-- [../CHANGELOG.md](../CHANGELOG.md): 1.0.0 (2025-05-20).
-- [../LICENSE](../LICENSE): GNU GPL version 2.
+- [../README.md](../README.md): description, worksheets, prerequisites, installation, syntax, parameters, examples, exit codes, personal data and how to run the tests.
+- [../CHANGELOG.md](../CHANGELOG.md): 1.0.0 (2025-05-20) and 1.1.0 (unreleased).
+- [../SECURITY.md](../SECURITY.md): supported versions, how to report a vulnerability, and risks accepted by design.
+- [../LICENSE](../LICENSE): GNU General Public License, version 2 only (GPL-2.0-only).
+- [../Tests/](../Tests/): Pester unit suite, run with `Tests/Invoke-UnitTests.ps1`.
 - [../ozo-ad-windows-enumerate-directory-users.ps1](../ozo-ad-windows-enumerate-directory-users.ps1): the whole program.
 
 ## Contributors
@@ -32,4 +34,8 @@ anyone new. Commela builds the credits in the repo's root README from this
 list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
-- Pshelly: PowerShell expert; onboarding plan
+- Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite
+- PaulBlart: security review of 1.1.0
+- Lawra: licensing review and licence wording
+- Commela: comments, help and documentation (M3)
+- Contesta: test audits and independent test runs (named in the README credits at the consultant's direction; her audit is still to come, so confirm it happened before release)
