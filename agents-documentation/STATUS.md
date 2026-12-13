@@ -1,6 +1,6 @@
 # Status: resume here
 
-**Latest release: v1.1.0 (2026-12-13), https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.0.** Next step 1: the human signs and publishes 1.1.0 to the PowerShell Gallery; then verify it (`claude/knowledge/powershell-gallery-publishing.md`, "Checking a release after the human publishes"). The merge-release steps below are done.
+**v1.1.0 is released and on the PowerShell Gallery, signed and verified (2026-12-13):** the Gallery nupkg has the right ID and version, its signature is Valid with the recorded thumbprint `19427FB7...529D` and timestamped, and the script matches `git archive` of tag v1.1.0. This cycle is finished; nothing is waiting. The sections below describe the work before release.
 
 Last handoff: 2026-12-13, third pass (consultant, with Contesta and Linny)
 

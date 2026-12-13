@@ -2,6 +2,11 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-13 Gallery publish verified
+
+- Agents: consultant
+- The human signed and published 1.1.0; the consultant checked the Gallery nupkg (ID, version, Valid signature with thumbprint 19427FB7...529D, timestamped) against `git archive` of v1.1.0: match. AD lab VMs shut down.
+
 ## 2026-12-13 Release v1.1.0 (merge-release)
 
 - Agents: consultant
