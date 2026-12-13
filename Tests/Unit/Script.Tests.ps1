@@ -1,0 +1,117 @@
+# Static tests of the script file: test safety, metadata, help and code checks.
+
+BeforeAll {
+    # Load the helpers, then parse the script and read its text
+    . (Join-Path -Path $PSScriptRoot -ChildPath "..\Support\OZOTestDoubles.ps1")
+    $script:Tokens = $null
+    $script:ParseErrors = $null
+    $script:Ast = [System.Management.Automation.Language.Parser]::ParseFile($script:OZOScriptPath, [ref]$script:Tokens, [ref]$script:ParseErrors)
+    $script:Text = Get-Content -LiteralPath $script:OZOScriptPath -Raw
+    $script:Commands = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.CommandAst] }, $true))
+}
+
+Describe "Test safety" {
+    It "fakes every command that the script calls, except ones that are known to be harmless" {
+        $Harmless = @("ForEach-Object", "Get-ChildItem", "Get-Item", "Join-Path", "Select-Object", "Set-StrictMode", "Sort-Object", "Split-Path", "Test-Path", "Where-Object", "Get-Location", "Get-Command", "Convert-Path")
+        $Fakes = @($script:OZOFakeModules.Values | ForEach-Object { $_ })
+        $Names = @($script:Commands | ForEach-Object { $_.GetCommandName() } | Where-Object { $null -ne $_ } | Sort-Object -Unique)
+        $Names.Count | Should -BeGreaterThan 10
+        @($Names | Where-Object { $Harmless -notcontains $_ -and $Fakes -notcontains $_ }) | Should -BeNullOrEmpty
+        @($script:Commands | Where-Object { $null -eq $_.GetCommandName() }).Count | Should -Be 0
+    }
+    It "calls nothing that runs text as code, starts a process or writes outside the report" {
+        $script:Text | Should -Not -Match 'Invoke-Expression|\biex\b|Start-Process|Diagnostics\.Process|WriteAll|Remove-Item|Set-Acl|New-Item'
+    }
+    It "refuses to load the fakes outside the test suite" {
+        { Import-Module -Name $script:OZOFakesPath -ErrorAction Stop } | Should -Throw "*only for the unit tests*"
+    }
+}
+
+Describe "Script file" {
+    It "parses without errors" {
+        $script:ParseErrors | Should -BeNullOrEmpty
+    }
+    It "is ASCII with CRLF line endings, without control characters or trailing whitespace" {
+        $Bytes = [System.IO.File]::ReadAllBytes($script:OZOScriptPath)
+        @($Bytes | Where-Object { $_ -gt 126 -or ($_ -lt 32 -and $_ -ne 10 -and $_ -ne 13) }).Count | Should -Be 0
+        $LF = @($Bytes | Where-Object { $_ -eq 10 }).Count
+        $LF | Should -BeGreaterThan 0
+        @($Bytes | Where-Object { $_ -eq 13 }).Count | Should -Be $LF
+        @(Get-Content -LiteralPath $script:OZOScriptPath | Where-Object { $_ -match '[ \t]+$' }).Count | Should -Be 0
+    }
+    It "keeps the version 1.0.0 #Requires statement" {
+        @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { $_.Name }) | Should -Be @("ActiveDirectory", "ImportExcel", "OZO", "OZOFiles", "OZOLogger")
+        [String](@($script:Ast.ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq "OZO" })[0].Version) | Should -Be "1.6.0"
+        $script:Ast.ScriptRequirements.RequiredPSVersion | Should -Be ([Version]"5.1")
+    }
+    It "sets strict mode" {
+        $script:Text | Should -Match '(?m)^Set-StrictMode -Version Latest\r?$'
+    }
+    It "passes -ErrorAction Stop to every Active Directory call and every Export-Excel call" {
+        $Calls = @($script:Commands | Where-Object { @("Get-ADObject", "Get-ADUser", "Get-ADGroup", "Get-ADGroupMember", "Export-Excel") -contains $_.GetCommandName() })
+        $Calls.Count | Should -Be 11
+        ForEach ($Call in $Calls) { $Call.Extent.Text | Should -Match '-ErrorAction Stop' }
+    }
+    It "writes the report only after ShouldProcess" {
+        $script:Text | Should -Match 'scriptCmdlet\.ShouldProcess\(\$this\.excelPath,"Export Excel report"\)'
+    }
+}
+
+Describe "PSScriptInfo, parameters and help" {
+    BeforeAll {
+        $script:Help = Get-Help -Name $script:OZOScriptPath -Full
+        $script:Changelog = Get-Content -LiteralPath (Join-Path -Path $script:OZORepoRoot -ChildPath "CHANGELOG.md")
+    }
+    It "passes Test-ScriptFileInfo" {
+        If ($null -eq (Get-Command -Name Test-ScriptFileInfo -ErrorAction SilentlyContinue)) { Set-ItResult -Skipped -Because "PowerShellGet's Test-ScriptFileInfo isn't installed" }
+        { Test-ScriptFileInfo -Path $script:OZOScriptPath -ErrorAction Stop } | Should -Not -Throw
+    }
+    It "keeps the GUID and has a version that matches the newest change log row" {
+        $script:Text | Should -Match '(?m)^    \.GUID 7465a5f8-752f-4b68-a91c-b681bc639e81\r?$'
+        $Row = @($script:Changelog | Where-Object { $_ -match '^\|\d{4}-[A-Z][a-z]{2}-\d{2}\|' })[0]
+        $Version = ($Row -split '\|')[2]
+        $script:Text | Should -Match ('(?m)^    \.VERSION ' + [Regex]::Escape($Version) + '\r?$')
+    }
+    It "[1.0.0 bug] links to the repository by its real name" {
+        $script:Text | Should -Not -Match 'Enumrate'
+        @([Regex]::Matches($script:Text, 'https://github\.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users')).Count | Should -Be 4
+    }
+    It "keeps OutDir and Path as optional string parameters, in that order" {
+        $Parameters = $script:Ast.ParamBlock.Parameters
+        @($Parameters | ForEach-Object { $_.Name.VariablePath.UserPath }) | Should -Be @("OutDir", "Path")
+        ForEach ($Parameter in $Parameters) {
+            $Parameter.StaticType | Should -Be ([String])
+            $Parameter.Extent.Text | Should -Match 'Mandatory=\$false'
+            $Parameter.DefaultValue.Extent.Text | Should -Be '(Get-Location)'
+        }
+    }
+    It "[1.0.0 bug] has a HelpMessage for each parameter that matches its .PARAMETER help" {
+        ForEach ($Parameter in $script:Ast.ParamBlock.Parameters) {
+            $Name = $Parameter.Name.VariablePath.UserPath
+            $Attribute = @($Parameter.Attributes | Where-Object { $_.TypeName.Name -eq "Parameter" })[0]
+            $HelpMessage = @($Attribute.NamedArguments | Where-Object { $_.ArgumentName -eq "HelpMessage" })[0].Argument.Value
+            $HelpMessage | Should -Not -BeNullOrEmpty
+            $Description = ((@($script:Help.parameters.parameter | Where-Object { $_.name -eq $Name })[0].description | Out-String -Width 4096) -replace '\s+', ' ').Trim()
+            $Description | Should -Be $HelpMessage -Because $Name
+        }
+    }
+    It "supports -WhatIf and -Confirm" {
+        @($script:Ast.ParamBlock.Attributes | Where-Object { $_.TypeName.Name -eq "CmdletBinding" })[0].Extent.Text | Should -Match 'SupportsShouldProcess'
+    }
+    It "[1.0.0 bug] has a synopsis, examples and help for WhatIf and Confirm" {
+        $script:Help.Synopsis | Should -Not -Match "See description"
+        $script:Help.Synopsis | Should -Match "Active Directory"
+        @($script:Help.examples.example).Count | Should -BeGreaterOrEqual 2
+        ForEach ($Name in @("WhatIf", "Confirm")) {
+            (@($script:Help.parameters.parameter | Where-Object { $_.name -eq $Name })[0].description | Out-String) | Should -Not -BeNullOrEmpty -Because $Name
+        }
+    }
+}
+
+Describe "PSScriptAnalyzer" {
+    It "reports nothing at Warning or Error with the repository settings" {
+        If ($null -eq (Get-Module -ListAvailable -Name PSScriptAnalyzer)) { Set-ItResult -Skipped -Because "PSScriptAnalyzer isn't installed" }
+        $Results = @(Invoke-ScriptAnalyzer -Path $script:OZORepoRoot -Recurse -Settings (Join-Path -Path $script:OZORepoRoot -ChildPath "PSScriptAnalyzerSettings.psd1"))
+        ($Results | ForEach-Object { $_.ScriptName + ":" + $_.Line + " " + $_.RuleName }) -join "; " | Should -BeNullOrEmpty
+    }
+}

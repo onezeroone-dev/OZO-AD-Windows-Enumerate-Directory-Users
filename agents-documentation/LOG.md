@@ -1,0 +1,76 @@
+# Session log
+
+Newest first. Use 3–6 lines per session.
+
+## 2026-12-13 Third pass: the human's review and D7 (handoff)
+
+- Agents: consultant, Contesta, Linny
+- The human approved D2-D5 and start year 2025, and chose Linny's two proposals (D7): disabled users on Users only; non-user group members noted by class, not passed to Get-ADUser. Consultant implemented and wrote the tests (fake Get-ADUser now reads inetOrgPerson).
+- Contesta D7 audit: green and sound, 72 on 5.1 and 7. Mutants: D7-M1 (disabled branch restored) killed; D7-M2 (class check dropped) killed; D7-M3 (empty guard flipped) killed; D7-M3b (empty guard removed) survived, accepted (defensive; real objectClass always set); D7-M4 (`continue` removed) killed; D7-M5 (inetOrgPerson out of the list) killed; D7-M6 (group-loop catch message deleted) survived, then killed by the consultant's new test.
+- Linny's AD lab run 2 passed (entry below). Next: merge-release (the human asked for it after this handoff); the human signs and publishes 1.1.0.
+
+## 2026-12-13 AD lab run 2 (Linny, D7)
+
+- Working-tree script (uncommitted D7 changes, SHA-256 `BA5A448D...24793E99E`, same on client) on the AD lab client, WinPS 5.1 and pwsh 7.6.11, real AD and ImportExcel 7.8.10. Test OU with `D7 Outer` = {enabled user, `D7 Inner` = {disabled user, computer}} and `D7 IOP` = {inetOrgPerson}; deleted afterwards. **All checks pass** on 5.1 and 7.
+- Group folder: Users has the enabled and the disabled user; Item Detail: "The D7 Outer [recursive] group has a member of class computer, which isn't listed on the Users sheet: CN=D7-COMP,..."; no "unable to get SID" message. Disabled user not on Invalid Objects (only the inetOrgPerson SID, "ObjectClass inetOrgPerson is not handled", as D7 says). A folder whose only ACE is the disabled user: no Invalid Objects sheet.
+- Real `Get-ADGroupMember -Recursive` returns `objectClass` `computer` for a computer, `user` for users, `inetOrgPerson` for an inetOrgPerson (fakes confirmed). `Get-ADUser` reads an inetOrgPerson by name and by its ADPrincipal (**Verified**, was Inferred).
+- Exit codes (`-File`): success 0/0; missing OutDir 1/1; missing Path 1/1 (5.1/7); no workbook on failure.
+- Seen, not a D7 change: when no groups are found the Groups sheet is written empty (no header row), so `Import-Excel` on it errors "No column headers found".
+
+## 2026-12-13 Second pass (handoff)
+
+- Agents: consultant, Linny, Contesta, Pshelly, Commela
+- AD lab run passed (Linny); Contesta audit green and sound with gaps (M10, M11, M12, M14, M21 survived; M07, M20 equivalent), Pshelly added 8 tests (69), re-audit green and sound, all five killed; Commela README note and credits.
+- Next: the human reviews D2-D5 and Linny's two behaviour proposals; merge-release.
+
+
+## 2026-12-13 Credits and Notes (Commela)
+
+- Docs only. README Notes: bullet on `[`/`]` in OutDir (ImportExcel 7.8.10 can't read the report back; source Linny, `claude/labs/ozo-ad-lab.md` and OZO-AD-Active-Users-Report LOG). Credits: Linny added to README and Contributors; Contesta's "audit still to come" replaced; Pshelly's audit-gap tests noted. README test commands match KNOWLEDGE.md. Not committed.
+
+## 2026-12-13 Contesta re-audit
+
+- Official run (uncommitted tests, script at `50800e4`, unelevated): 69/69 passed on WinPS 5.1 and pwsh 7, exit 0 both. M10/M11/M12/M14/M21 each killed on 5.1 and 7 by its new test. Verdict: green and sound, gaps closed. Not committed.
+
+## 2026-12-13 Audit gaps closed (Pshelly)
+
+- Tests only, script unchanged. Fakes: `UserFails`/`GroupFails`. 8 new tests: Get-ADUser/Get-ADGroup failing after Get-ADObject found the object (M10/M11), the same orphaned SID and the same group under two items (M12/M21), an `&` caller's `$LASTEXITCODE` (M14), a disabled user reached only through a group; the wildcard test now checks only `Finance` is listed.
+- 69/69 pass on WinPS 5.1 and pwsh 7, exit 0 both; PSScriptAnalyzer 0 at Warning/Error. Each new test fails against its mutant (temp copies, 5.1 and 7); M13 rerun confirms the `SetShouldExit` guard is tested; KNOWLEDGE.md, the test comment and powershell-pitfalls.md corrected. Contesta's audit not yet rerun. Not committed.
+
+## 2026-12-13 Contesta audit
+
+- Official run at `50800e4`, unelevated: 61/61 passed on WinPS 5.1 and pwsh 7, exit 0 both. Verdict green and sound, with gaps. 25 mutants: 18 killed, 7 survived (M07, M10, M11, M12, M14, M20, M21); missing tests for Pshelly in STATUS.md. The `SetShouldExit` guard is tested after all (M13 killed by 6 tests). Not committed.
+
+## 2026-12-13 AD lab run (Linny)
+
+- Script at `50800e4` (development), run on the AD lab client (Windows 11, WinPS 5.1.26100.1591 and pwsh 7.6.11, RSAT AD 1.0.1.0, ImportExcel 7.8.10, OZO 1.9.1, OZOAD 1.1.1, OZOFiles 1.2.0, OZOLogger 1.2.1) against `contoso.com`. Test objects in a temporary OU, deleted afterwards. **All checks pass** on 5.1 and 7.
+- `Get-ADObject -LDAPFilter "(objectSid=<sid>)"`: user SID -> `user lt-user1`, group SID -> `group LT Group A`; deleted user's SID and a foreign SID (`S-1-5-21-1111111111-2222222222-3333333333-1001`) -> `$null`, no error. Both land on Invalid Objects with "No object with this SID was found in the domain...".
+- `Get-ADUser -Identity <ADPrincipal from Get-ADGroupMember -Recursive>`: works for users (incl. a user nested through a second group). A **computer** member fails ("Cannot find an object with identity: 'CN=WIN-4AEOJJVTM8K,...'"); the script notes it on Item Detail and carries on (expected; computers aren't listed anywhere else).
+- Exit codes, `-File`: success 0 (`powershell.exe`, `pwsh`); bad OutDir 1/1; missing Path 1/1. Control: the same copy with `$Host.SetShouldExit(1)` removed exits **0** on failure under both, so the guard is needed and works.
+- End-to-end on a 5-item tree: sheets Item Detail, Users, Groups, Invalid Objects as expected; item `=1+1` stored as a string, 0 formula cells. OutDir `Out [x]` (brackets) works, all four sheets written. Disabled users appear on both Users and Invalid Objects (as 1.0.0's filter does; noted for Pshelly).
+
+## 2026-12-13 (handoff)
+
+- Agents: consultant, Pshelly, PaulBlart, Lawra, Commela
+- PaulBlart: no critical, high or medium findings; L1 formula injection fixed (StringBuilder, verified against real ImportExcel 7.8.10), L2 warning when OutDir is under Path. 61 tests pass on 5.1 and 7.
+- Lawra: standard licence wording, start year 2025. Commela: README and help pass (M3). The human approved the onboarding plan (D6).
+- Next: AD lab check of the SID lookup (Linny; ask orchestrator-77 for the lab); Contesta audit; the human reviews D2-D5 and the start year.
+## 2026-12-13 (later)
+
+- Agents: Pshelly (PaulBlart's L1 and L2)
+- L1: formula-like text (`=`, `+`, `-`, `@`) in item names and AD columns written literally; `-NoHyperLinkConversion '*'` when ImportExcel supports it. Verified against real ImportExcel 7.8.10. L2: warning when OutDir is inside Path. DECISIONS D5.
+- 61 tests pass on 5.1 and 7; the 7 new L1/L2 tests that should, fail without the fixes. Fake Export-Excel now mimics the real cell rules. Not committed.
+
+## 2026-12-13
+
+- Agents: Pshelly (called by the consultant while the human slept)
+- M2: reviewed and fixed the script; version 1.1.0, CHANGELOG row, README exit-code and test sections, SECURITY.md, PSScriptAnalyzerSettings.psd1. Parameters, defaults, sheet and column names unchanged.
+- M4: Tests/ suite (fake modules in child processes, after OZO-AD-Manage-Delegations): 52 passed on 5.1 and 7; against 1.0.0, 28 fail. PSScriptAnalyzer clean at Warning/Error.
+- Plan questions decided conservatively in DECISIONS.md D2-D4, for the human to review. Nothing committed.
+
+## 2026-12-04
+
+- Agents: consultant, Pshelly
+- Onboarding: Pshelly read the README, CHANGELOG and script; ran PSScriptAnalyzer (6 Information findings, trailing whitespace) and the parser (clean).
+- Created `agents-documentation/` and the onboarding plan; added the agent-documentation pointer to the repo-root `CLAUDE.md`.
+- No code or project docs changed. Main findings: no test suite (critical), `-Ideneity` typo drops all recursive group members, unresolved SIDs not flagged, broken `PSScriptInfo` links, README tabs and parameters out of step with the code.
