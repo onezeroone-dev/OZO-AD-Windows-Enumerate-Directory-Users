@@ -1,5 +1,7 @@
 # Status: resume here
 
+**Latest release: v1.1.0 (2026-12-13), https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.0.** Next step 1: the human signs and publishes 1.1.0 to the PowerShell Gallery; then verify it (`claude/knowledge/powershell-gallery-publishing.md`, "Checking a release after the human publishes"). The merge-release steps below are done.
+
 Last handoff: 2026-12-13, third pass (consultant, with Contesta and Linny)
 
 Version **1.1.0** is on `development`, brought to the house standard on 2026-12-13. The human reviewed and approved D2-D5 the same day and chose Linny's two proposals (DECISIONS D7, implemented; tests 72, Contesta green and sound; AD lab run 2 passed). **Ready for merge-release**, which the human asked for right after this handoff; then the human signs and publishes 1.1.0.
