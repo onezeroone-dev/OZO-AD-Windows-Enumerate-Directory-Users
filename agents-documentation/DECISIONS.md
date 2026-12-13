@@ -54,3 +54,11 @@ The human was asleep and asked for best reasoning. Each is **for the human to re
 
 - **Decision:** 2026-12-13: the human approved the onboarding plan (all unapproved plans approved, said 2026-12-13); the consultant decided open questions on the human's behalf, entries marked 'For the human to review'.
 - **Why:** the human asked for the work to go ahead on best reasoning; D2-D5 record each choice so the human can reverse any of them.
+
+## D7: The human approved D2-D5; disabled users on Users only; non-user group members noted by class (2026-12-13)
+
+- **Decision:** The human approved every decision marked **For the human to review** (D2-D5) as recommended, and the copyright start year 2025. Those entries stand as written; the "For the human to review" marks in them are now settled by this entry. The opt-in proposals in D4 stay proposals.
+- **Disabled users (Linny's lab proposal):** the human chose "Users only". A disabled user is listed on the Users sheet like any other and is no longer also on Invalid Objects ("User is disabled" is gone). Visible change: a run whose only invalid object was a disabled user writes no Invalid Objects sheet.
+- **Group members that aren't users (Linny's lab proposal):** the human chose to check the object first. A recursive group member whose `objectClass` isn't `user` or `inetOrgPerson` is no longer passed to `Get-ADUser`; Item Detail gets "The <group> [recursive] group has a member of class <class>, which isn't listed on the Users sheet: <DN>" instead of "unable to get SID for user with DN ...". An empty `objectClass` keeps the old path. An `inetOrgPerson` member is still looked up as a user and then, as before, lands on Invalid Objects as "ObjectClass inetOrgPerson is not handled" (D4 proposal, unchanged).
+- **Alternatives:** disabled users on Invalid Objects only; rewording the message without checking the class.
+- **Why:** The human's review, 2026-12-13. Tests: four new or changed tests in `Tests/Unit/Behaviour.Tests.ps1` marked (D7) fail on the previous script; one pins the inetOrgPerson path.

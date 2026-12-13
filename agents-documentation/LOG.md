@@ -2,6 +2,21 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-13 Third pass: the human's review and D7 (handoff)
+
+- Agents: consultant, Contesta, Linny
+- The human approved D2-D5 and start year 2025, and chose Linny's two proposals (D7): disabled users on Users only; non-user group members noted by class, not passed to Get-ADUser. Consultant implemented and wrote the tests (fake Get-ADUser now reads inetOrgPerson).
+- Contesta D7 audit: green and sound, 72 on 5.1 and 7. Mutants: D7-M1 (disabled branch restored) killed; D7-M2 (class check dropped) killed; D7-M3 (empty guard flipped) killed; D7-M3b (empty guard removed) survived, accepted (defensive; real objectClass always set); D7-M4 (`continue` removed) killed; D7-M5 (inetOrgPerson out of the list) killed; D7-M6 (group-loop catch message deleted) survived, then killed by the consultant's new test.
+- Linny's AD lab run 2 passed (entry below). Next: merge-release (the human asked for it after this handoff); the human signs and publishes 1.1.0.
+
+## 2026-12-13 AD lab run 2 (Linny, D7)
+
+- Working-tree script (uncommitted D7 changes, SHA-256 `BA5A448D...24793E99E`, same on client) on the AD lab client, WinPS 5.1 and pwsh 7.6.11, real AD and ImportExcel 7.8.10. Test OU with `D7 Outer` = {enabled user, `D7 Inner` = {disabled user, computer}} and `D7 IOP` = {inetOrgPerson}; deleted afterwards. **All checks pass** on 5.1 and 7.
+- Group folder: Users has the enabled and the disabled user; Item Detail: "The D7 Outer [recursive] group has a member of class computer, which isn't listed on the Users sheet: CN=D7-COMP,..."; no "unable to get SID" message. Disabled user not on Invalid Objects (only the inetOrgPerson SID, "ObjectClass inetOrgPerson is not handled", as D7 says). A folder whose only ACE is the disabled user: no Invalid Objects sheet.
+- Real `Get-ADGroupMember -Recursive` returns `objectClass` `computer` for a computer, `user` for users, `inetOrgPerson` for an inetOrgPerson (fakes confirmed). `Get-ADUser` reads an inetOrgPerson by name and by its ADPrincipal (**Verified**, was Inferred).
+- Exit codes (`-File`): success 0/0; missing OutDir 1/1; missing Path 1/1 (5.1/7); no workbook on failure.
+- Seen, not a D7 change: when no groups are found the Groups sheet is written empty (no header row), so `Import-Excel` on it errors "No column headers found".
+
 ## 2026-12-13 Second pass (handoff)
 
 - Agents: consultant, Linny, Contesta, Pshelly, Commela

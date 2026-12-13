@@ -22,7 +22,7 @@
     .DESCRIPTION
     The ozo-ad-windows-enumerate-directory-users script summarises each item directly under Path (typically the top-level folders of a file share) with Get-OZODirectorySummary, resolves the domain security identifiers (SIDs) in its access rules to Active Directory users and groups, expands each group's members recursively, and writes an Excel workbook to OutDir.
 
-    The workbook has the worksheets Item Detail (one row for each item, with its last write time, total size, whether it has long or problem paths, and any messages), Users and Groups, and, only when there is something to list, Invalid Objects (SIDs of disabled users, SIDs that can't be resolved in the domain, SIDs whose lookup failed, and objects of classes other than user and group), Long Paths and Problem Paths. Only domain SIDs (S-1-5-21-...) are resolved; built-in and well-known identities such as Everyone and BUILTIN\Users are left out.
+    The workbook has the worksheets Item Detail (one row for each item, with its last write time, total size, whether it has long or problem paths, and any messages), Users and Groups, and, only when there is something to list, Invalid Objects (SIDs that can't be resolved in the domain, SIDs whose lookup failed, and objects of classes other than user and group), Long Paths and Problem Paths. Only domain SIDs (S-1-5-21-...) are resolved; built-in and well-known identities such as Everyone and BUILTIN\Users are left out.
 
     The script exits with code 1 if OutDir isn't an existing, writable folder, Path doesn't exist or can't be listed, the workbook can't be written, or an unexpected error stops it. A SID that can't be resolved, or a group whose members can't be read, is reported in the workbook and isn't a failure. When Path holds no items, the script logs a warning, writes no workbook and exits with code 0.
     .PARAMETER OutDir
@@ -353,7 +353,15 @@ Class OZOChildItem {
             If ($null -ne $groupMembers) {
                 # Members were read; iterate over them
                 ForEach ($groupMember in $groupMembers) {
-                    # Try to get the user SID of this member
+                    # Get the member's most specific object class; empty if it isn't known, in which case the member is treated as a user, as in version 1.0.0
+                    [String] $memberClass = $groupMember.objectClass
+                    # Determine if the member is of a class other than user and inetOrgPerson (the classes Get-ADUser reads)
+                    If ($memberClass -ne "" -And @("user","inetOrgPerson") -NotContains $memberClass) {
+                        # Member isn't a user, such as a computer; report it plainly rather than as a failed user lookup
+                        $this.Messages.Add(("The " + $adObject.adGroup.Name + " [recursive] group has a member of class " + $memberClass + ", which isn't listed on the Users sheet: " + $groupMember))
+                        continue
+                    }
+                    # Member is a user; try to get its SID
                     Try {
                         [String] $userSID = (Get-ADUser -Identity $groupMember -ErrorAction Stop).SID
                         # Success; determine if adObjects does not already contain this SID
@@ -429,12 +437,7 @@ Class OZOADObject {
             # Object is a valid user; try to get the AD user
             Try {
                 $this.adUser = (Get-ADUser -Identity $this.objectSID -Properties SamAccountName,GivenName,Surname,EmailAddress -ErrorAction Stop)
-                # Success; determine if user is disabled
-                If ($this.adUser.Enabled -eq $false) {
-                    # User is disabled; report and set return
-                    $this.Messages.Add("User is disabled")
-                    $Return = $false
-                }
+                # Success; a disabled user is listed on the Users sheet like any other, not on Invalid Objects
             } Catch {
                 # Failure; report and set return
                 $this.Messages.Add(("Unable to get AD user object. Error message is: " + $_))

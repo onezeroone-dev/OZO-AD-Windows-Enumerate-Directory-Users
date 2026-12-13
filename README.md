@@ -11,13 +11,13 @@ The workbook, named `<date and time>-ozo-ad-windows-directory-users.xlsx`, has u
 |Worksheet|Contents|
 |---------|--------|
 |Item Detail|One row for each item directly under `Path`: its name, full path, the last write time of its newest child, its total size in gigabytes, whether it has long or problem paths, and any messages, such as a group whose members couldn't be read.|
-|Users|Every user found, directly on an access rule or as a recursive member of a group, once each: last name, first name, account name and email address.|
+|Users|Every user found, directly on an access rule or as a recursive member of a group, once each, disabled users included: last name, first name, account name and email address.|
 |Groups|Every group found on an access rule, once each.|
-|Invalid Objects|SIDs of disabled users, SIDs that no object in the domain has (for example from a legacy domain or a deleted account), SIDs whose lookup failed, and objects of classes other than user and group, such as computers, each with its messages.|
+|Invalid Objects|SIDs that no object in the domain has (for example from a legacy domain or a deleted account), SIDs whose lookup failed, and objects of classes other than user and group, such as computers, each with its messages.|
 |Long Paths|Every path of 256 characters or more (the default of the OZOFiles module), with its length.|
 |Problem Paths|Every path that couldn't be read, with its error message. The cause may be invalid characters, a long path or missing permissions.|
 
-Recursive group members that aren't users, such as computers, are noted on the Item Detail worksheet rather than listed on the Users worksheet, so the Users worksheet can undercount who has access.
+Recursive group members that aren't users, such as computers, are noted on the Item Detail worksheet with their object class rather than listed on the Users worksheet, so the Users worksheet can undercount who has access.
 
 ## Prerequisites
 - Windows, with Windows PowerShell 5.1 or later.

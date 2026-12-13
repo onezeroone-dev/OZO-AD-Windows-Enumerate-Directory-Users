@@ -114,11 +114,11 @@ Function Get-ADObject {
 Function Get-ADUser {
     [CmdletBinding()]
     Param ([Parameter(Mandatory = $true, Position = 0)]$Identity, [String[]]$Properties)
-    # Like the real one, takes a principal or a SID string, and throws when the user isn't found (computers aren't users here)
+    # Like the real one, takes a principal or a SID string, and throws when the user isn't found (computers aren't users here; inetOrgPerson, a subclass of user, is)
     $Sid = If ($Identity -is [OZOFakeADPrincipal]) { $Identity.SID.Value } Else { [String]$Identity }
     Add-FakeRecord -Kind "Lookup" -Name "Get-ADUser" -Data @{ Identity = $Sid; Properties = ($Properties -join ",") }
     If ((Get-FakeState -Key "UserFails") -contains $Sid) { throw "A referral was returned from the server." }
-    $Entry = Get-FakeDirectoryObject -Sid $Sid -Classes @("user")
+    $Entry = Get-FakeDirectoryObject -Sid $Sid -Classes @("user", "inetOrgPerson")
     $Name = Get-FakeValue -Entry $Entry -Name "Name" -Default $Sid
     return [PSCustomObject]@{
         DistinguishedName = ("CN=" + $Name + ",OU=Fake,DC=contoso,DC=com")

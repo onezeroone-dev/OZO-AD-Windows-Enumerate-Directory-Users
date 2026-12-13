@@ -56,10 +56,13 @@ Describe "Item Detail and the Users and Groups sheets" {
         $Calls.Count | Should -Be 1
         $Calls[0].Data.Recursive | Should -Be "True"
     }
-    It "records a group member that isn't a user (a computer) as a message on the item, as version 1.0.0 meant to" {
+    It "notes a group member that isn't a user (a computer) on the item by its class, not as a failed user lookup (D7)" {
         $Row = @(Get-OZOTestSheet -Run $script:Run -Name "Item Detail" | Where-Object { $_.Name -eq "Finance" })[0]
-        $Row.Messages | Should -BeLike "*unable to get SID for user with DN CN=WS01,OU=Fake,DC=contoso,DC=com*"
-        $Row.Messages | Should -Not -BeLike "*Charles Babbage*"
+        $Row.Messages | Should -Be "The Finance Readers [recursive] group has a member of class computer, which isn't listed on the Users sheet: CN=WS01,OU=Fake,DC=contoso,DC=com"
+        $Row.Messages | Should -Not -BeLike "*unable to get SID*"
+    }
+    It "doesn't ask Get-ADUser for a group member that isn't a user (D7)" {
+        @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADUser" } | ForEach-Object { $_.Data.Identity }) | Should -Not -Contain "S-1-5-21-1-2-3-1104"
     }
     It "looks up only domain SIDs, not built-in or well-known ones" {
         $Filters = @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADObject" } | ForEach-Object { $_.Data.LDAPFilter + $_.Data.Filter })
@@ -91,8 +94,8 @@ Describe "Invalid Objects sheet" {
     It "keeps the version 1.0.0 columns, including the Messasges spelling" {
         @($script:Invalid[0].PSObject.Properties.Name) | Should -Be @("SID", "Messasges")
     }
-    It "lists a disabled user, who also stays on the Users sheet" {
-        Get-InvalidMessage -Sid "S-1-5-21-1-2-3-1103" | Should -Be "User is disabled"
+    It "lists a disabled user on the Users sheet only, not on Invalid Objects (D7)" {
+        @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1103" }).Count | Should -Be 0
         @(Get-OZOTestSheet -Run $script:Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Contain "ghopper"
     }
     It "[1.0.0 bug] lists a SID that no object in the domain has" {
@@ -116,7 +119,7 @@ Describe "Invalid Objects sheet" {
         $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-9-9-9-1500" })
         $Rows.Count | Should -Be 1
     }
-    It "lists a disabled user reached only through a group on both the Users and Invalid Objects sheets" {
+    It "lists a disabled user reached only through a group on the Users sheet only, and writes no Invalid Objects sheet (D7)" {
         $Run = Invoke-OZOScriptUnderTest -State @{
             Directory = $script:Directory
             Members   = @{ "S-1-5-21-1-2-3-2001" = @("S-1-5-21-1-2-3-1102", "S-1-5-21-1-2-3-1103") }
@@ -124,9 +127,33 @@ Describe "Invalid Objects sheet" {
         }
         $Run.ExitCode | Should -Be 0
         @(Get-OZOTestSheet -Run $Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Contain "ghopper"
-        $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1103" })
+        @($Run.Sheets | ForEach-Object { $_.Name }) | Should -Not -Contain "Invalid Objects"
+    }
+    It "notes a user group member whose Get-ADUser lookup fails on the item, and leaves it off Users" {
+        $Run = Invoke-OZOScriptUnderTest -State @{
+            Directory = $script:Directory
+            Members   = @{ "S-1-5-21-1-2-3-2001" = @("S-1-5-21-1-2-3-1102") }
+            UserFails = @("S-1-5-21-1-2-3-1102")
+            Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-2001") } }
+        }
+        $Run.ExitCode | Should -Be 0
+        @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0].Messages | Should -BeLike "*Finance Readers [[]recursive] group members, unable to get SID for user with DN CN=Charles Babbage,OU=Fake,DC=contoso,DC=com. Error message is: A referral was returned*"
+        @(Get-OZOTestSheet -Run $Run -Name "Users" | ForEach-Object { $_.Account }) | Should -Not -Contain "cbabbage"
+    }
+    It "looks up a group member of class inetOrgPerson as a user, which then lands on Invalid Objects as an unhandled class (D4 proposal, unchanged)" {
+        $Directory = New-OZOTestDirectory
+        $Directory["S-1-5-21-1-2-3-1106"] = @{ Class = "inetOrgPerson"; Name = "Mary Jackson"; Sam = "mjackson"; Given = "Mary"; Surname = "Jackson"; Enabled = $true }
+        $Run = Invoke-OZOScriptUnderTest -State @{
+            Directory = $Directory
+            Members   = @{ "S-1-5-21-1-2-3-2001" = @("S-1-5-21-1-2-3-1106") }
+            Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-2001") } }
+        }
+        $Run.ExitCode | Should -Be 0
+        @($Run.Lookups | Where-Object { $_.Name -eq "Get-ADUser" } | ForEach-Object { $_.Data.Identity }) | Should -Contain "S-1-5-21-1-2-3-1106"
+        $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1106" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -Be "User is disabled"
+        $Rows[0].Messasges | Should -Be "ObjectClass inetOrgPerson is not handled"
+        @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0].Messages | Should -Not -BeLike "*member of class*"
     }
 }
 
