@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 Commela's follow-ups: Messages guard and test-double fix
+
+- Agents: Pshelly (briefed by the consultant).
+- Item Detail `Messages` cell now goes through `ConvertTo-OZOExcelLiteral`. Every message the script records starts with fixed script text, so the workbook doesn't change (no CHANGELOG line); the guard is defence in depth. New `Script.Tests.ps1` tests: the cell is guarded (fails on the old code) and every `$this.Messages.Add` argument starts with fixed text, not a formula character.
+- `New-OZOTestModuleRoot` creates its folder before the loop, so it exists even when every module is left out.
+- Tests: 95 passed (7.6.11) and 89 passed, 6 skipped (5.1, installed OZO copies) with ImportExcel 7.8.10; 86 passed, 9 skipped (7) and 80 passed, 15 skipped (5.1) without. PSScriptAnalyzer clean.
+
 ## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
 
 - Agents: Pshelly (briefed by the consultant)

@@ -79,9 +79,21 @@ Describe "Script file" {
         @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionMemberAst] }, $true) | ForEach-Object { $_.Name }) | Should -Not -Contain "ExcelText"
         $script:Text | Should -Not -Match "GetCommandLineArgs"
         @($script:Commands | Where-Object { $_.GetCommandName() -eq "Test-OZOProcessScript" } | ForEach-Object { $_.Extent.Text }) | Should -Be @('Test-OZOProcessScript -ScriptPath $PSCommandPath')
-        @($script:Commands | Where-Object { $_.GetCommandName() -eq "ConvertTo-OZOExcelLiteral" }).Count | Should -Be 7
+        @($script:Commands | Where-Object { $_.GetCommandName() -eq "ConvertTo-OZOExcelLiteral" }).Count | Should -Be 9
         # The script still sets the exit code itself, which a module function must not do
         $script:Text | Should -Match '\$Host\.SetShouldExit\(1\)'
+    }
+    It "[1.1.1] passes the Messages cell on Item Detail through ConvertTo-OZOExcelLiteral (CWE-1236)" {
+        # Both Item Detail rows (with and without a directory summary) build a Messages key
+        $Pairs = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.HashtableAst] }, $true) | ForEach-Object { $_.KeyValuePairs } | Where-Object { $_.Item1 -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $_.Item1.Value -eq "Messages" })
+        $Pairs.Count | Should -Be 2
+        ForEach ($Pair in $Pairs) { $Pair.Item2.Extent.Text | Should -BeExactly '(ConvertTo-OZOExcelLiteral -Value ($_.Messages -Join "; "))' }
+    }
+    It "[1.1.1] starts every message that it records with fixed script text, not a formula character, so a name never opens a Messages cell" {
+        # A message that started with a name or an error text would rely on the guard above alone; this pins the second line of defence
+        $Adds = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $Node.Member.Extent.Text -eq "Add" -and $Node.Expression.Extent.Text -eq '$this.Messages' }, $true))
+        $Adds.Count | Should -BeGreaterThan 0
+        ForEach ($Add in $Adds) { $Add.Arguments[0].Extent.Text | Should -Match '^\(?"[^=+\-@"]' }
     }
     It "sets strict mode" {
         $script:Text | Should -Match '(?m)^Set-StrictMode -Version Latest\r?$'

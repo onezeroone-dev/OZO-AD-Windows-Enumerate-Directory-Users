@@ -247,10 +247,10 @@ Class OZOMain {
                         # Determine if the summary is null
                         If ($null -eq $ozoDirectorySummary) {
                             # Summary is null; leave its columns empty
-                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $null; "Last Modified" = $null; "Total size (GB)" = $null; "Long paths" = $false; "Problem paths" = $false; "Messages" = ($_.Messages -Join "; ")}
+                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $null; "Last Modified" = $null; "Total size (GB)" = $null; "Long paths" = $false; "Problem paths" = $false; "Messages" = (ConvertTo-OZOExcelLiteral -Value ($_.Messages -Join "; "))}
                         } Else {
                             # Summary is not null; fill its columns
-                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $ozoDirectorySummary.Path; "Last Modified" = $ozoDirectorySummary.newestChildWriteTime; "Total size (GB)" = ($ozoDirectorySummary.totalSizeBytes / 1073741824); "Long paths" = (@($ozoDirectorySummary.longPaths).Count -gt 0); "Problem paths" = (@($ozoDirectorySummary.problemPaths).Count -gt 0); "Messages" = ($_.Messages -Join "; ")}
+                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $ozoDirectorySummary.Path; "Last Modified" = $ozoDirectorySummary.newestChildWriteTime; "Total size (GB)" = ($ozoDirectorySummary.totalSizeBytes / 1073741824); "Long paths" = (@($ozoDirectorySummary.longPaths).Count -gt 0); "Problem paths" = (@($ozoDirectorySummary.problemPaths).Count -gt 0); "Messages" = (ConvertTo-OZOExcelLiteral -Value ($_.Messages -Join "; "))}
                         }
                     } | Export-Excel -WorksheetName "Item Detail" @exportParameters -ErrorAction Stop
                     # Produce the sheet detailing all unique users found for all child items (Select-Object -Unique compares the plain values, so the AD-sourced text is made literal afterwards)

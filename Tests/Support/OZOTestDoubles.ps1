@@ -143,10 +143,11 @@ Function New-OZOTestModuleRoot {
     # Set the fake modules folder and a new folder beside it
     $Source = Join-Path -Path $TestDrive -ChildPath "Modules"
     $Root = Join-Path -Path $TestDrive -ChildPath ("Modules-" + [Guid]::NewGuid().ToString("N"))
+    # Create the new folder first, so it exists even if every module is left out
+    $null = New-Item -ItemType Directory -Path $Root -Force
     # Iterate over the fake modules; copy each one that isn't left out, with its new version if one is given
     ForEach ($ModuleName in $script:OZOFakeModules.Keys) {
         If ($Without -contains $ModuleName) { Continue }
-        $null = New-Item -ItemType Directory -Path $Root -Force
         Copy-Item -LiteralPath (Join-Path -Path $Source -ChildPath $ModuleName) -Destination (Join-Path -Path $Root -ChildPath $ModuleName) -Recurse -Force
         If ($Version.ContainsKey($ModuleName)) { New-ModuleManifest -Path (Join-Path -Path $Root -ChildPath ($ModuleName + "\" + $ModuleName + ".psd1")) -RootModule ($ModuleName + ".psm1") -ModuleVersion $Version[$ModuleName] -FunctionsToExport $script:OZOFakeModules[$ModuleName] -CmdletsToExport @() -AliasesToExport @() -VariablesToExport @() }
     }
