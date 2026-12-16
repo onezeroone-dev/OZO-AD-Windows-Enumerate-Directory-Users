@@ -1,5 +1,7 @@
 # Status: resume here
 
+**1.1.1 on `development` (2026-12-16, not released):** Phase 2 of the Orchestrator function consolidation (`~/Git/Orchestrator/claude/plans/orchestrator-function-consolidation-plan-1.md`). The script uses OZO 1.10.0 and OZOStrings 1.5.0 (a new prerequisite) instead of its own copies; see CHANGELOG 1.1.1 and LOG.md. Tests: 81 passed, 7 skipped (ImportExcel not installed) on 7 and 5.1; 88 passed with ImportExcel 7.8.10. Next: Contesta audit; AD lab check of the workbook cells (Phase 3); release only after OZO 1.10.0 and OZOStrings 1.5.0 are on the Gallery (publication party); Commela for the README and help wording.
+
 **v1.1.0 is released and on the PowerShell Gallery, signed and verified (2026-12-13):** the Gallery nupkg has the right ID and version, its signature is Valid with the recorded thumbprint `19427FB7...529D` and timestamped, and the script matches `git archive` of tag v1.1.0. This cycle is finished; nothing is waiting. The sections below describe the work before release.
 
 Last handoff: 2026-12-13, third pass (consultant, with Contesta and Linny)

@@ -23,7 +23,7 @@ Recursive group members that aren't users, such as computers, are noted on the I
 - Windows, with Windows PowerShell 5.1 or later.
 - The ActiveDirectory module, part of the [Remote Server Administration Tools (RSAT)](https://learn.microsoft.com/troubleshoot/windows-server/system-management-components/remote-server-administration-tools).
 - The [ImportExcel](https://github.com/dfinke/ImportExcel) module. Version 7.8.5 or later is recommended: with it, text that looks like a web address is written as plain text, not as a link.
-- The [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) module, version 1.6.0 or later, and the [OZOFiles](https://github.com/onezeroone-dev/OZOFiles-PowerShell-Module) and [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) modules.
+- The [OZO](https://github.com/onezeroone-dev/OZO-PowerShell-Module) module, version 1.10.0 or later, the [OZOFiles](https://github.com/onezeroone-dev/OZOFiles-PowerShell-Module) and [OZOLogger](https://github.com/onezeroone-dev/OZOLogger-PowerShell-Module) modules, and the [OZOStrings](https://github.com/onezeroone-dev/OZOStrings-PowerShell-Module) module, version 1.5.0 or later.
 - An account that can read `Path` and everything under it, and read the domain. The script doesn't need to run elevated.
 
 ## Installation
@@ -32,14 +32,14 @@ This script is published to the [PowerShell Gallery](https://learn.microsoft.com
 With PowerShellGet 2.x, the version included with Windows PowerShell 5.1:
 
 ```powershell
-Install-Module -Name ImportExcel, OZO, OZOFiles, OZOLogger -Scope AllUsers
+Install-Module -Name ImportExcel, OZO, OZOFiles, OZOLogger, OZOStrings -Scope AllUsers
 Install-Script -Name ozo-ad-windows-enumerate-directory-users -Scope AllUsers
 ```
 
 With PSResourceGet, included with PowerShell 7.4 and later:
 
 ```powershell
-Install-PSResource -Name ImportExcel, OZO, OZOFiles, OZOLogger -Scope AllUsers
+Install-PSResource -Name ImportExcel, OZO, OZOFiles, OZOLogger, OZOStrings -Scope AllUsers
 Install-PSResource -Name ozo-ad-windows-enumerate-directory-users -Scope AllUsers
 ```
 
@@ -97,7 +97,7 @@ The script writes no objects to the pipeline. It writes one Excel workbook to `O
 The workbook lists the names, account names and email addresses of everyone with access to the items under `Path`, and the event log holds paths and group names. Whoever runs the script is responsible for this data: make sure there is a lawful basis for collecting it, keep the workbook where only the people doing the review can open it, and delete it once the review is done. The script sends nothing anywhere else, and its author receives none of this data.
 
 ## Running the tests
-The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They run the script in child processes where the ActiveDirectory, ImportExcel, OZO, OZOFiles and OZOLogger modules are all fakes, so they need no domain, never read Active Directory and never write to the event log; they refuse to run in an elevated session. From the repository root, in a session that isn't elevated, run them in both Windows PowerShell 5.1 and PowerShell 7:
+The unit tests are in the `Tests` folder and use [Pester](https://pester.dev) 5.5 or later. They run the script in child processes where the ActiveDirectory, ImportExcel, OZO, OZOFiles, OZOLogger and OZOStrings modules are all fakes, so they need no domain, never read Active Directory and never write to the event log; they refuse to run in an elevated session. The functions the script takes from the OZO and OZOStrings modules are read from their development copies, which must be cloned beside this repository (or in the folder named by the `OZO_DEV_MODULE_ROOT` environment variable); the tests never use copies installed from the PowerShell Gallery. One test file checks the real ImportExcel module when it is installed, and is skipped when it isn't. From the repository root, in a session that isn't elevated, run them in both Windows PowerShell 5.1 and PowerShell 7:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Invoke-UnitTests.ps1

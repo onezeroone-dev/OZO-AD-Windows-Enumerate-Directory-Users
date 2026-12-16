@@ -381,6 +381,62 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
     }
 }
 
+Describe "Text starting with a tab or a carriage return (1.1.1)" {
+    It "[1.1.1] writes a user value that starts with a <Label> as text, which ConvertTo-OZOExcelLiteral guards, so number-like text stays text" -ForEach @(
+        @{ Label = "tab"; Text = "`t5" }
+        @{ Label = "carriage return"; Text = "`r5" }
+    ) {
+        $Directory = New-OZOTestDirectory
+        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Tab User"; Sam = "tuser"; Given = $Text; Surname = "User"; Enabled = $true }
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $Directory; Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1105") } } }
+        $Run.ExitCode | Should -Be 0
+        $Row = @(Get-OZOTestSheet -Run $Run -Name "Users" | Where-Object { $_.Account -eq "tuser" })
+        $Row.Count | Should -Be 1
+        $Row[0].'First Name' | Should -BeOfType [String]
+        $Row[0].'First Name' | Should -BeExactly $Text
+    }
+}
+
+Describe "Exit codes with -File, for the modules in #Requires" {
+    BeforeAll {
+        # A released OZO or OZOStrings in PowerShell's own module folders would answer #Requires instead of the copies these tests choose
+        $script:Installed = @((Get-OZOTestModulePath) -split ";" | Where-Object { (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZO")) -or (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZOStrings")) })
+        $script:Summary = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1101") } }
+    }
+    BeforeEach {
+        If ($script:Installed.Count -gt 0) { Set-ItResult -Skipped -Because ("OZO or OZOStrings is installed in " + ($script:Installed -join ", ") + ", which the child process can't leave out") }
+    }
+    It "exits with 1, without running, when <Label>" -ForEach @(
+        @{ Label = "OZO is 1.9.1, older than 1.10.0"; Without = @(); Version = @{ OZO = "1.9.1" }; Name = "OZO" }
+        @{ Label = "OZOStrings is 1.4.0, older than 1.5.0"; Without = @(); Version = @{ OZOStrings = "1.4.0" }; Name = "OZOStrings" }
+        @{ Label = "OZOStrings isn't installed"; Without = @("OZOStrings"); Version = @{}; Name = "OZOStrings" }
+    ) {
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = $script:Summary } -ModuleRoot (New-OZOTestModuleRoot -Without $Without -Version $Version)
+        $Run.ExitCode | Should -Be 1
+        # No fake was called and nothing was logged, because PowerShell refused to start the script
+        $Run.Records.Count | Should -Be 0
+        @(Get-ChildItem -LiteralPath $Run.Out).Count | Should -Be 0
+        ($Run.StdOut + $Run.StdErr) | Should -Match ("\b" + $Name + "\b")
+    }
+    It "runs with the real OZO and OZOStrings from their development repositories, and exits with <Code> when <Label>" -ForEach @(
+        @{ Label = "the report succeeds"; Extra = @{}; Code = 0 }
+        @{ Label = "the workbook can't be written"; Extra = @{ ExportFails = "true" }; Code = 1 }
+        @{ Label = "the path doesn't exist"; Extra = @{ Missing = $true }; Code = 1 }
+    ) {
+        $Fakes = New-OZOTestModuleRoot -Without "OZO", "OZOStrings"
+        $Real = @("OZO", "OZOStrings" | ForEach-Object { Split-Path -Path (Split-Path -Path (Get-OZODevModulePath -Name $_) -Parent) -Parent })
+        $State = @{ Directory = $script:Directory; Summaries = $script:Summary }
+        If ($Extra.ContainsKey("ExportFails")) { $State["ExportFails"] = $Extra["ExportFails"] }
+        $Arguments = @("-Path", "{Share}", "-OutDir", "{Out}")
+        If ($Extra.ContainsKey("Missing")) { $Arguments = @("-Path", "{Run}\Missing", "-OutDir", "{Out}") }
+        $Run = Invoke-OZOScriptUnderTest -ArgumentList $Arguments -State $State -ModuleRoot (@($Fakes) + $Real)
+        $Run.ExitCode | Should -Be $Code
+        # Canary: the fake logger answered, so the script ran against the fakes of the other modules
+        @($Run.Log | Where-Object { $_.Message -eq "Starting process." }).Count | Should -Be 1
+        If ($Code -eq 0) { @(Get-ChildItem -LiteralPath $Run.Out -Filter "*.xlsx").Count | Should -Be 1 }
+    }
+}
+
 Describe "Warning when OutDir is inside Path" {
     BeforeAll {
         $script:Message = "Output directory * is inside Path *, so the users of Path may be able to read the report*"

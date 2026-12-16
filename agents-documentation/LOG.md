@@ -2,6 +2,12 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
+
+- Agents: Pshelly (briefed by the consultant)
+- Replaced `ExcelText` and the inline `-File` test with OZOStrings 1.5.0 `ConvertTo-OZOExcelLiteral` and OZO 1.10.0 `Test-OZOProcessScript`; `#Requires` OZO 1.10.0 and OZOStrings 1.5.0 (new). Cells starting with tab or CR are now wrapped too (CHANGELOG).
+- Tests: dev-module functions copied into the fakes; `#Requires` version tests; real-module run; PaulBlart's real ImportExcel test. Fixed a test-double bug: the fake `Export-Excel` compared arrays with `-ne` (`@($null) -ne '*'` is False), so it never turned number-like text into numbers or made hyperlinks without `NoHyperLinkConversion`; now `-notcontains`. 81 passed, 7 skipped on 7.6.11 and 5.1; 88 passed with ImportExcel 7.8.10. PSScriptAnalyzer clean.
+
 ## 2026-12-13 Gallery publish verified
 
 - Agents: consultant

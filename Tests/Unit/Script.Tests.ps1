@@ -12,7 +12,7 @@ BeforeAll {
 
 Describe "Test safety" {
     It "fakes every command that the script calls, except ones that are known to be harmless" {
-        $Harmless = @("ForEach-Object", "Get-ChildItem", "Get-Item", "Join-Path", "Select-Object", "Set-StrictMode", "Sort-Object", "Split-Path", "Test-Path", "Where-Object", "Get-Location", "Get-Command", "Convert-Path")
+        $Harmless = @("ForEach-Object", "Get-ChildItem", "Get-Item", "Join-Path", "Select-Object", "Set-StrictMode", "Sort-Object", "Test-Path", "Where-Object", "Get-Location", "Get-Command", "Convert-Path")
         $Fakes = @($script:OZOFakeModules.Values | ForEach-Object { $_ })
         $Names = @($script:Commands | ForEach-Object { $_.GetCommandName() } | Where-Object { $null -ne $_ } | Sort-Object -Unique)
         $Names.Count | Should -BeGreaterThan 10
@@ -39,10 +39,19 @@ Describe "Script file" {
         @($Bytes | Where-Object { $_ -eq 13 }).Count | Should -Be $LF
         @(Get-Content -LiteralPath $script:OZOScriptPath | Where-Object { $_ -match '[ \t]+$' }).Count | Should -Be 0
     }
-    It "keeps the version 1.0.0 #Requires statement" {
-        @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { $_.Name }) | Should -Be @("ActiveDirectory", "ImportExcel", "OZO", "OZOFiles", "OZOLogger")
-        [String](@($script:Ast.ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq "OZO" })[0].Version) | Should -Be "1.6.0"
+    It "requires the version 1.0.0 modules, with OZO 1.10.0, and OZOStrings 1.5.0 for the functions it takes from them" {
+        @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { ($_.Name + " " + $_.Version).Trim() }) | Should -Be @("ActiveDirectory", "ImportExcel", "OZO 1.10.0", "OZOFiles", "OZOLogger", "OZOStrings 1.5.0")
         $script:Ast.ScriptRequirements.RequiredPSVersion | Should -Be ([Version]"5.1")
+        $script:Text | Should -Match "OZO \(1\.10\.0 or later\)"
+        $script:Text | Should -Match "OZOStrings \(1\.5\.0 or later\)"
+    }
+    It "uses the modules' functions instead of its own copies of them" {
+        @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionMemberAst] }, $true) | ForEach-Object { $_.Name }) | Should -Not -Contain "ExcelText"
+        $script:Text | Should -Not -Match "GetCommandLineArgs"
+        @($script:Commands | Where-Object { $_.GetCommandName() -eq "Test-OZOProcessScript" } | ForEach-Object { $_.Extent.Text }) | Should -Be @('Test-OZOProcessScript -ScriptPath $PSCommandPath')
+        @($script:Commands | Where-Object { $_.GetCommandName() -eq "ConvertTo-OZOExcelLiteral" }).Count | Should -Be 7
+        # The script still sets the exit code itself, which a module function must not do
+        $script:Text | Should -Match '\$Host\.SetShouldExit\(1\)'
     }
     It "sets strict mode" {
         $script:Text | Should -Match '(?m)^Set-StrictMode -Version Latest\r?$'

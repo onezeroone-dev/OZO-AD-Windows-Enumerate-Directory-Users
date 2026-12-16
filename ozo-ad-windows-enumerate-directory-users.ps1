@@ -1,7 +1,7 @@
-#Requires -Modules ActiveDirectory,ImportExcel,@{ModuleName="OZO";ModuleVersion="1.6.0"},OZOFiles,OZOLogger -Version 5.1
+#Requires -Modules ActiveDirectory,ImportExcel,@{ModuleName="OZO";ModuleVersion="1.10.0"},OZOFiles,OZOLogger,@{ModuleName="OZOStrings";ModuleVersion="1.5.0"} -Version 5.1
 
 <#PSScriptInfo
-    .VERSION 1.1.0
+    .VERSION 1.1.1
     .GUID 7465a5f8-752f-4b68-a91c-b681bc639e81
     .AUTHOR Andy Lievertz <alievertz@onezeroone.dev>
     .COMPANYNAME One Zero One
@@ -49,7 +49,7 @@
     .LINK
     https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/blob/main/README.md
     .NOTES
-    Requires Windows PowerShell 5.1 or later and the ActiveDirectory module (part of the Remote Server Administration Tools), ImportExcel, OZO (1.6.0 or later), OZOFiles and OZOLogger modules. Run it as a user who can read Path and everything under it, and read the domain.
+    Requires Windows PowerShell 5.1 or later and the ActiveDirectory module (part of the Remote Server Administration Tools), ImportExcel, OZO (1.10.0 or later), OZOFiles, OZOLogger and OZOStrings (1.5.0 or later) modules. Run it as a user who can read Path and everything under it, and read the domain.
 
     The workbook lists the names, account names and email addresses of everyone with access, so treat it as personal data. Write it outside Path, to a folder that only the people who need it can open, and delete it once the review is done; the script logs a warning when OutDir is Path or a folder under it.
 
@@ -169,16 +169,6 @@ Class OZOMain {
             }
         }
     }
-    # METHODS: ExcelText method; wraps a string starting with =, +, - or @ in a StringBuilder, which Export-Excel writes as the literal text of its ToString() instead of a formula or number, so Excel never runs it (CWE-1236)
-    Hidden static [Object] ExcelText([Object]$Value) {
-        # Determine if the value is a string that starts with a formula character
-        If ($Value -is [String] -And $Value -Match '^[=+\-@]') {
-            # Value starts with a formula character; return it wrapped
-            return [System.Text.StringBuilder]::new($Value)
-        }
-        # Return the value unchanged
-        return $Value
-    }
     # METHODS: GetChildItems method; returns False if the path can't be listed
     Hidden [Boolean] GetChildItems() {
         # Control variable
@@ -250,26 +240,26 @@ Class OZOMain {
                         # Parameter is supported; write URL-like text as plain text in every column
                         $exportParameters["NoHyperLinkConversion"] = "*"
                     }
-                    # Produce the Item Detail sheet
+                    # Produce the Item Detail sheet; on every sheet, ConvertTo-OZOExcelLiteral wraps text that would start a formula in a StringBuilder, which Export-Excel writes as plain text with the same visible text (CWE-1236)
                     $this.childItems | ForEach-Object {
                         # Get the directory summary, which is null if it couldn't be read
                         $ozoDirectorySummary = $_.ozoDirectorySummary
                         # Determine if the summary is null
                         If ($null -eq $ozoDirectorySummary) {
                             # Summary is null; leave its columns empty
-                            [PSCustomObject][Ordered]@{"Name" = [OZOMain]::ExcelText($_.childItem.Name); "Path" = $null; "Last Modified" = $null; "Total size (GB)" = $null; "Long paths" = $false; "Problem paths" = $false; "Messages" = ($_.Messages -Join "; ")}
+                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $null; "Last Modified" = $null; "Total size (GB)" = $null; "Long paths" = $false; "Problem paths" = $false; "Messages" = ($_.Messages -Join "; ")}
                         } Else {
                             # Summary is not null; fill its columns
-                            [PSCustomObject][Ordered]@{"Name" = [OZOMain]::ExcelText($_.childItem.Name); "Path" = $ozoDirectorySummary.Path; "Last Modified" = $ozoDirectorySummary.newestChildWriteTime; "Total size (GB)" = ($ozoDirectorySummary.totalSizeBytes / 1073741824); "Long paths" = (@($ozoDirectorySummary.longPaths).Count -gt 0); "Problem paths" = (@($ozoDirectorySummary.problemPaths).Count -gt 0); "Messages" = ($_.Messages -Join "; ")}
+                            [PSCustomObject][Ordered]@{"Name" = (ConvertTo-OZOExcelLiteral -Value $_.childItem.Name); "Path" = $ozoDirectorySummary.Path; "Last Modified" = $ozoDirectorySummary.newestChildWriteTime; "Total size (GB)" = ($ozoDirectorySummary.totalSizeBytes / 1073741824); "Long paths" = (@($ozoDirectorySummary.longPaths).Count -gt 0); "Problem paths" = (@($ozoDirectorySummary.problemPaths).Count -gt 0); "Messages" = ($_.Messages -Join "; ")}
                         }
                     } | Export-Excel -WorksheetName "Item Detail" @exportParameters -ErrorAction Stop
                     # Produce the sheet detailing all unique users found for all child items (Select-Object -Unique compares the plain values, so the AD-sourced text is made literal afterwards)
                     $adObjects | Where-Object {$null -ne $_.adUser} | Select-Object -Unique -Property @{Name="Last Name";Expression={$_.adUser.Surname}},
                     @{Name="First Name";Expression={$_.adUser.GivenName}},
                     @{Name="Account";Expression={$_.adUser.SamAccountName}},
-                    @{Name="Email Address";Expression={$_.adUser.EmailAddress}} | Sort-Object -Property "Last Name","First Name","Account" | Select-Object -Property @{Name="Last Name";Expression={[OZOMain]::ExcelText($_."Last Name")}},@{Name="First Name";Expression={[OZOMain]::ExcelText($_."First Name")}},@{Name="Account";Expression={[OZOMain]::ExcelText($_.Account)}},@{Name="Email Address";Expression={[OZOMain]::ExcelText($_."Email Address")}} | Export-Excel -WorksheetName "Users" @exportParameters -ErrorAction Stop
+                    @{Name="Email Address";Expression={$_.adUser.EmailAddress}} | Sort-Object -Property "Last Name","First Name","Account" | Select-Object -Property @{Name="Last Name";Expression={(ConvertTo-OZOExcelLiteral -Value $_."Last Name")}},@{Name="First Name";Expression={(ConvertTo-OZOExcelLiteral -Value $_."First Name")}},@{Name="Account";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Account)}},@{Name="Email Address";Expression={(ConvertTo-OZOExcelLiteral -Value $_."Email Address")}} | Export-Excel -WorksheetName "Users" @exportParameters -ErrorAction Stop
                     # Produce the sheet detailing all unique groups found for all items
-                    $adObjects | Where-Object {$null -ne $_.adGroup} | Select-Object -Unique -Property @{Name="Group Name";Expression={$_.adGroup.Name}} | Select-Object -Property @{Name="Group Name";Expression={[OZOMain]::ExcelText($_."Group Name")}} | Export-Excel -WorksheetName "Groups" @exportParameters -ErrorAction Stop
+                    $adObjects | Where-Object {$null -ne $_.adGroup} | Select-Object -Unique -Property @{Name="Group Name";Expression={$_.adGroup.Name}} | Select-Object -Property @{Name="Group Name";Expression={(ConvertTo-OZOExcelLiteral -Value $_."Group Name")}} | Export-Excel -WorksheetName "Groups" @exportParameters -ErrorAction Stop
                     # Determine if there are any invalid objects
                     If (@($adObjects | Where-Object {$_.Validates -eq $false}).Count -gt 0) {
                         # Invalid objects exist; produce the Invalid Objects sheet of unique SIDs (the Messasges column name is kept as version 1.0.0 wrote it)
@@ -486,10 +476,8 @@ Try {
 }
 # Determine if the process failed
 If ($null -eq $ozoMain -Or $ozoMain.Success -eq $false) {
-    # Process failed; get the first script named on the command line, which is the script that this PowerShell process was started to run, if any
-    [String] $startedScript = ([Environment]::GetCommandLineArgs() | Where-Object { $_ -Like "*.ps1" } | Select-Object -First 1)
-    # Determine if it is this script and the process was not started with -NoExit
-    If ($startedScript -Match ('(^|[\\/])' + [Regex]::Escape((Split-Path -Path $PSCommandPath -Leaf)) + '$') -And @([Environment]::GetCommandLineArgs() | Where-Object { $_ -Match '^[-/]+noe' }).Count -eq 0) {
+    # Process failed; determine if this PowerShell process was started to run this script with -File, and not with -NoExit
+    If ((Test-OZOProcessScript -ScriptPath $PSCommandPath) -eq $true) {
         # Process was started to run this script; set its exit code, because loading ImportExcel through #Requires makes PowerShell ignore the code given to exit
         $Host.SetShouldExit(1)
     }
