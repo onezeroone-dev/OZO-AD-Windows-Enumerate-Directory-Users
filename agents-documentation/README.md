@@ -35,7 +35,7 @@ list, so keep it accurate and don't remove past contributors.
 
 - Claude (consultant): onboarding setup and coordination
 - Pshelly: PowerShell expert; onboarding plan, code review and fixes (1.1.0), unit test suite, tests closing Contesta's audit gaps; the switch to the OZO and OZOStrings module functions and its tests (1.1.1)
-- PaulBlart: security review of 1.1.0
+- PaulBlart: security review of 1.1.0; asked for the test against the real ImportExcel (1.1.1)
 - Lawra: licensing review and licence wording
 - Commela: comments, help and documentation (M3); wording pass (1.1.1)
 - Contesta: test audit and official run of 1.1.0 (green and sound, 69 tests, after Pshelly closed the gaps); test audit of 1.1.1
