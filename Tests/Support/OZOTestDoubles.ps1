@@ -129,6 +129,77 @@ Function Get-OZOTestModulePath {
     return ($ModulePath -join ";")
 }
 
+# Get-OZORequiredVersion function
+Function Get-OZORequiredVersion {
+    <#
+        .SYNOPSIS
+        Returns the minimum version of a module that the repository's script names in its #Requires statement, or $null if it names none.
+    #>
+
+    # Parameters
+    [CmdletBinding()]
+    [OutputType([Version])]
+    Param ([Parameter(Mandatory = $true)][String]$Name)
+    # Get the module's entries in the script's #Requires statement
+    $Required = @([System.Management.Automation.Language.Parser]::ParseFile((Join-Path -Path $script:OZORepoRoot -ChildPath $script:OZOScriptName), [ref]$null, [ref]$null).ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq $Name })
+    # Determine if there is exactly one entry; return its version (which is $null if it names none)
+    If ($Required.Count -eq 1) { return $Required[0].Version }
+    # Return
+    return $null
+}
+
+# Get-OZOChildModulePath function
+Function Get-OZOChildModulePath {
+    <#
+        .SYNOPSIS
+        Returns the folders that a child process given this PSModulePath really searches, because Windows PowerShell 5.1 adds its Program Files folder and PowerShell 7 its own folders.
+    #>
+
+    # Parameters
+    [CmdletBinding()]
+    [OutputType([String[]])]
+    Param ([Parameter(Mandatory = $true)][String]$ModulePath)
+    # Ask a child process of this PowerShell for its module path, then restore this one
+    $OldPath = $env:PSModulePath
+    Try {
+        $env:PSModulePath = $ModulePath
+        $Text = & (Get-Process -Id $PID).Path -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command '$env:PSModulePath'
+    } Finally {
+        $env:PSModulePath = $OldPath
+    }
+    # Return
+    return @(([String]$Text).Trim() -split ";" | Where-Object { [String]::IsNullOrWhiteSpace($_) -eq $false })
+}
+
+# Get-OZOQualifyingModule function
+Function Get-OZOQualifyingModule {
+    <#
+        .SYNOPSIS
+        Returns each copy of OZO or OZOStrings, at least the version that the script requires, in the folders that a child process given this PSModulePath searches, leaving out the folders in Except.
+        .DESCRIPTION
+        Such a copy would answer the script's #Requires statement in place of the copies a test chooses. Older copies can't, so they aren't returned. Throws if the script's #Requires statement gives no minimum version for either module, because a version compared with $null is always greater and every copy would wrongly qualify.
+    #>
+
+    # Parameters
+    [CmdletBinding()]
+    [OutputType([String])]
+    Param ([Parameter(Mandatory = $true)][String]$ModulePath, [Parameter(Mandatory = $false)][String[]]$Except = @())
+    # Iterate over the folders the child searches, leaving out those in Except
+    ForEach ($Folder in (Get-OZOChildModulePath -ModulePath $ModulePath)) {
+        If ($Except -contains $Folder) { Continue }
+        ForEach ($Name in @("OZO", "OZOStrings")) {
+            $Minimum = Get-OZORequiredVersion -Name $Name
+            # Determine if a minimum version was read from #Requires; throw if not
+            If ($null -eq $Minimum) { throw ("The script's #Requires statement gives no minimum version for " + $Name + ", so the check for qualifying copies can't run.") }
+            # Iterate over the copies of the module in this folder; return each one that meets the minimum
+            ForEach ($Manifest in @(Get-ChildItem -LiteralPath (Join-Path -Path $Folder -ChildPath $Name) -Filter ($Name + ".psd1") -Recurse -Depth 1 -ErrorAction SilentlyContinue)) {
+                $Version = [Version](Import-PowerShellDataFile -LiteralPath $Manifest.FullName).ModuleVersion
+                If ($Version -ge $Minimum) { $Manifest.FullName + " (" + $Version + ")" }
+            }
+        }
+    }
+}
+
 # New-OZOTestModuleRoot function
 Function New-OZOTestModuleRoot {
     <#

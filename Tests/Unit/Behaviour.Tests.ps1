@@ -235,6 +235,17 @@ Describe "Directory summaries" {
         $Row.'Long paths' | Should -BeTrue
         $Row.'Problem paths' | Should -BeTrue
     }
+    It "[1.1.1] writes a problem path's error message that starts with <Label> as text, which ConvertTo-OZOExcelLiteral guards (CWE-1236)" -ForEach @(
+        @{ Label = "="; Text = "=HYPERLINK(""http://example.com"",""Click"")" }
+        @{ Label = "- and a number"; Text = "-5" }
+    ) {
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = @{ Finance = @{ ProblemPaths = @(@{ Path = "C:\P\bad"; Error = $Text }) } } }
+        $Run.ExitCode | Should -Be 0
+        $Problem = @(Get-OZOTestSheet -Run $Run -Name "Problem Paths")
+        $Problem.Count | Should -Be 1
+        $Problem[0].'Error Message' | Should -BeOfType [String]
+        $Problem[0].'Error Message' | Should -BeExactly $Text
+    }
     It "notes on the item when the summary reports that it can't be read" {
         $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = @{ Finance = @{ Validates = $false } } }
         $Run.ExitCode | Should -Be 0
@@ -435,19 +446,18 @@ Describe "The module path that the child processes get" {
 
 Describe "Exit codes with -File, for the modules in #Requires" {
     BeforeAll {
-        # A released OZO or OZOStrings in PowerShell's own module folders would answer #Requires instead of the copies these tests choose
-        $script:Installed = @((Get-OZOTestModulePath) -split ";" | Where-Object { (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZO")) -or (Test-Path -LiteralPath (Join-Path -Path $_ -ChildPath "OZOStrings")) })
         $script:Summary = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1101") } }
-    }
-    BeforeEach {
-        If ($script:Installed.Count -gt 0) { Set-ItResult -Skipped -Because ("OZO or OZOStrings is installed in " + ($script:Installed -join ", ") + ", which the child process can't leave out") }
     }
     It "exits with 1, without running, when <Label>" -ForEach @(
         @{ Label = "OZO is 1.9.1, older than 1.10.0"; Without = @(); Version = @{ OZO = "1.9.1" }; Name = "OZO" }
         @{ Label = "OZOStrings is 1.4.0, older than 1.5.0"; Without = @(); Version = @{ OZOStrings = "1.4.0" }; Name = "OZOStrings" }
         @{ Label = "OZOStrings isn't installed"; Without = @("OZOStrings"); Version = @{}; Name = "OZOStrings" }
     ) {
-        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = $script:Summary } -ModuleRoot (New-OZOTestModuleRoot -Without $Without -Version $Version)
+        $Root = New-OZOTestModuleRoot -Without $Without -Version $Version
+        # A copy that meets the minimum in any folder the child searches (Windows PowerShell 5.1 adds Program Files) would answer #Requires instead; older copies can't, so they don't stop the test
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath (Get-OZOTestModulePath -Folder $Root) -Except $Root)
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = $script:Summary } -ModuleRoot $Root
         $Run.ExitCode | Should -Be 1
         # No fake was called and nothing was logged, because PowerShell refused to start the script
         $Run.Records.Count | Should -Be 0
@@ -465,6 +475,8 @@ Describe "Exit codes with -File, for the modules in #Requires" {
         If ($Extra.ContainsKey("ExportFails")) { $State["ExportFails"] = $Extra["ExportFails"] }
         $Arguments = @("-Path", "{Share}", "-OutDir", "{Out}")
         If ($Extra.ContainsKey("Missing")) { $Arguments = @("-Path", "{Run}\Missing", "-OutDir", "{Out}") }
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath (Get-OZOTestModulePath -Folder (@($Fakes) + $Real)) -Except (@($Fakes) + $Real))
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
         $Run = Invoke-OZOScriptUnderTest -ArgumentList $Arguments -State $State -ModuleRoot (@($Fakes) + $Real)
         $Run.ExitCode | Should -Be $Code
         # Canary: the fake logger answered, so the script ran against the fakes of the other modules
