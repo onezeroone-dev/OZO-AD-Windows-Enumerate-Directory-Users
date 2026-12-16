@@ -2,6 +2,13 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 AD lab run, consolidation Phase 3 (Linny)
+
+- Script 1.1.1 at `f24295b`, run on the AD lab **DC** (Windows Server 2025, WinPS 5.1.26100.1591; the client was busy) with ImportExcel 7.8.10, OZOLogger 1.2.1 and the dev OZO 1.10.0 (`4a3d60d`), OZOFiles 1.3.0 (`8ed31d2`) and OZOStrings 1.5.0 (`2159252`) for all users. Test tree and objects in a temporary OU, deleted afterwards. **All checks pass.**
+- **Invalid Objects header reads `SID`, `Messages`** (B1 `Messages`, not `Messasges`); the row is a deleted user's SID with "No object with this SID was found in the domain...".
+- Guard, read back with `[OfficeOpenXml.ExcelPackage]`: Item Detail names `=1+1`, `+SUM(1,2)`, `-2+3`, `@SUM(A1)`; Users Last/First Name `=1+1`, `+SUM(1,2)`, `@At`, `-Minus`, Email `https://example.invalid/mail1` and `=mail@example.invalid`; Groups `@P3 Group`: all String cells with the literal text, empty `.Formula`, no `.Hyperlink`. Ordinary values unchanged (`Ordinary`, paths, DateTime, Double, Boolean cells). A computer in the group was noted on Item Detail as designed.
+- Exit codes (`-File`): success 0; `-WhatIf` 0, no file; missing OutDir 1; missing Path 1. Log: `Starting process.`, `Wrote the report to ...`, `Process complete.`
+
 ## 2026-12-16 Invalid Objects column renamed to "Messages"
 
 - Agents: Pshelly (briefed by the consultant).
