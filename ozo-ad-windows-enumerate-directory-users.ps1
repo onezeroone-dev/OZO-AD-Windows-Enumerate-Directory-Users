@@ -262,8 +262,8 @@ Class OZOMain {
                     $adObjects | Where-Object {$null -ne $_.adGroup} | Select-Object -Unique -Property @{Name="Group Name";Expression={$_.adGroup.Name}} | Select-Object -Property @{Name="Group Name";Expression={(ConvertTo-OZOExcelLiteral -Value $_."Group Name")}} | Export-Excel -WorksheetName "Groups" @exportParameters -ErrorAction Stop
                     # Determine if there are any invalid objects
                     If (@($adObjects | Where-Object {$_.Validates -eq $false}).Count -gt 0) {
-                        # Invalid objects exist; produce the Invalid Objects sheet of unique SIDs (the Messasges column name is kept as version 1.0.0 wrote it; Select-Object -Unique compares the plain values, so the messages are made literal afterwards)
-                        $adObjects | Where-Object {$_.Validates -eq $false} | Select-Object -Unique -Property @{Name="SID";Expression={$_.objectSID}},@{Name="Messasges";Expression={$_.Messages -Join "; "}} | Select-Object -Property "SID",@{Name="Messasges";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Messasges)}} | Export-Excel -WorksheetName "Invalid Objects" @exportParameters -ErrorAction Stop
+                        # Invalid objects exist; produce the Invalid Objects sheet of unique SIDs (Select-Object -Unique compares the plain values, so the messages are made literal afterwards)
+                        $adObjects | Where-Object {$_.Validates -eq $false} | Select-Object -Unique -Property @{Name="SID";Expression={$_.objectSID}},@{Name="Messages";Expression={$_.Messages -Join "; "}} | Select-Object -Property "SID",@{Name="Messages";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Messages)}} | Export-Excel -WorksheetName "Invalid Objects" @exportParameters -ErrorAction Stop
                     }
                     # Determine if there are any long paths
                     If ($longPaths.Count -gt 0) {

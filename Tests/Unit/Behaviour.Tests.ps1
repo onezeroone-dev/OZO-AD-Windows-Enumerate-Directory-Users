@@ -86,13 +86,13 @@ Describe "Invalid Objects sheet" {
             Summaries   = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1103", "S-1-5-21-9-9-9-1500", "S-1-5-21-9-9-9-3000", "S-1-5-21-1-2-3-1104") } }
         }
         $script:Invalid = @(Get-OZOTestSheet -Run $script:Run -Name "Invalid Objects")
-        Function Get-InvalidMessage { Param ([String]$Sid) @($script:Invalid | Where-Object { $_.SID -eq $Sid } | ForEach-Object { $_.Messasges }) -join "; " }
+        Function Get-InvalidMessage { Param ([String]$Sid) @($script:Invalid | Where-Object { $_.SID -eq $Sid } | ForEach-Object { $_.Messages }) -join "; " }
     }
     It "exits with 0, because invalid SIDs are report content, not failures" {
         $script:Run.ExitCode | Should -Be 0
     }
-    It "keeps the version 1.0.0 columns, including the Messasges spelling" {
-        @($script:Invalid[0].PSObject.Properties.Name) | Should -Be @("SID", "Messasges")
+    It "[1.1.1] names the Invalid Objects columns SID and Messages (1.0.0 spelt it 'Messasges')" {
+        @($script:Invalid[0].PSObject.Properties.Name) | Should -Be @("SID", "Messages")
     }
     It "lists a disabled user on the Users sheet only, not on Invalid Objects (D7)" {
         @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1103" }).Count | Should -Be 0
@@ -152,7 +152,7 @@ Describe "Invalid Objects sheet" {
         @($Run.Lookups | Where-Object { $_.Name -eq "Get-ADUser" } | ForEach-Object { $_.Data.Identity }) | Should -Contain "S-1-5-21-1-2-3-1106"
         $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1106" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -Be "ObjectClass inetOrgPerson is not handled"
+        $Rows[0].Messages | Should -Be "ObjectClass inetOrgPerson is not handled"
         @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0].Messages | Should -Not -BeLike "*member of class*"
     }
 }
@@ -174,12 +174,12 @@ Describe "Users and groups that Get-ADObject finds but can't be read" {
     It "lists the user on Invalid Objects with the Get-ADUser error" {
         $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1101" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -BeLike "Unable to get AD user object. Error message is: A referral was returned*"
+        $Rows[0].Messages | Should -BeLike "Unable to get AD user object. Error message is: A referral was returned*"
     }
     It "lists the group on Invalid Objects with the Get-ADGroup error" {
         $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-2001" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -BeLike "Unable to get AD group object. Error message is: A referral was returned*"
+        $Rows[0].Messages | Should -BeLike "Unable to get AD group object. Error message is: A referral was returned*"
     }
     It "doesn't expand the group or list its members" {
         @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADGroupMember" }).Count | Should -Be 0

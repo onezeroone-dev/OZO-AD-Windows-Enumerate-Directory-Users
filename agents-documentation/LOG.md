@@ -2,11 +2,17 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-16 Invalid Objects column renamed to "Messages"
+
+- Agents: Pshelly (briefed by the consultant).
+- The human decided to fix the `Messasges` header typo in 1.1.1 (the open question below is answered). Script, tests and CHANGELOG 1.1.1 updated; DECISIONS.md D4 entry marked reversed. `ConvertTo-OZOExcelLiteral` and the `Select-Object -Unique` order are unchanged. The column test asserts `@("SID","Messages")` and fails on the old code.
+- Tests, with ImportExcel 7.8.10 and the development OZO and OZOStrings: 98 passed, 0 skipped on 7.6.11 and on 5.1. Against the old script, 8 fail (every test that reads the column), including the column test. PSScriptAnalyzer clean.
+
 ## 2026-12-16 Guards for the Invalid Objects and Problem Paths messages; version-aware 5.1 skip
 
 - Agents: Pshelly (briefed by the consultant).
 - Problem Paths `Error Message` (raw exception text) and Invalid Objects `Messasges` now go through `ConvertTo-OZOExcelLiteral`; the latter after `Select-Object -Unique`. CHANGELOG 1.1.1 has a line for the Error Message cell. New tests fail on the old code: an error message starting with `=` or `-5` stays text; the Invalid Objects guard is pinned in `Script.Tests.ps1`.
-- **For the human:** the Invalid Objects column header is spelled `Messasges` (a typo since 1.0.0). It's kept, because renaming it would change the output; fixing it needs your decision.
+- ~~**For the human:** the Invalid Objects column header is spelled `Messasges` (a typo since 1.0.0). It's kept, because renaming it would change the output; fixing it needs your decision.~~ Answered 2026-12-16: the human chose to rename it to `Messages` in 1.1.1 (entry above).
 - The `-File` exit-code tests now skip only for an installed copy that meets the `#Requires` minimum (`Get-OZOQualifyingModule`, which throws if no minimum is read, as in OZO-AD-Manage-Directory-Objects), so they run on 5.1 here.
 - Tests: 98 passed with ImportExcel 7.8.10, 89 passed and 9 skipped without, on 7.6.11 and 5.1. PSScriptAnalyzer clean.
 

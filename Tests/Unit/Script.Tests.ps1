@@ -89,11 +89,11 @@ Describe "Script file" {
         $Pairs.Count | Should -Be 2
         ForEach ($Pair in $Pairs) { $Pair.Item2.Extent.Text | Should -BeExactly '(ConvertTo-OZOExcelLiteral -Value ($_.Messages -Join "; "))' }
     }
-    It "[1.1.1] passes the Messasges cell on Invalid Objects through ConvertTo-OZOExcelLiteral, after Select-Object -Unique (CWE-1236)" {
+    It "[1.1.1] passes the Messages cell on Invalid Objects through ConvertTo-OZOExcelLiteral, after Select-Object -Unique (CWE-1236)" {
         # The messages can't start with untrusted text today (see the next test), so this pins the guard itself
         $Pipelines = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.PipelineAst] -and $Node.Extent.Text -match 'WorksheetName "Invalid Objects"' }, $true))
         $Pipelines.Count | Should -Be 1
-        $Pipelines[0].Extent.Text | Should -Match ([Regex]::Escape('Select-Object -Unique -Property') + '.*' + [Regex]::Escape('Select-Object -Property "SID",@{Name="Messasges";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Messasges)}} | Export-Excel'))
+        $Pipelines[0].Extent.Text | Should -Match ([Regex]::Escape('Select-Object -Unique -Property') + '.*' + [Regex]::Escape('Select-Object -Property "SID",@{Name="Messages";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Messages)}} | Export-Excel'))
     }
     It "[1.1.1] starts every message that it records with fixed script text, not a formula character, so a name never opens a Messages cell" {
         # A message that started with a name or an error text would rely on the guard above alone; this pins the second line of defence
