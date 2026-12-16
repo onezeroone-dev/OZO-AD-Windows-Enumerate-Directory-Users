@@ -293,6 +293,27 @@ Describe "Path" {
         $Result.StdOut | Should -BeLike "*LASTEXITCODE=1*"
         $Result.ExitCode | Should -Be 1
     }
+    It "leaves the exit code to a calling script with another name, run with -File, that runs it with the call operator when the path doesn't exist" {
+        # The SetShouldExit guard is only for the process's own -File target; the calling script ends without exit, so its process exits with 0 unless the script under test set the code
+        $Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString("N"))
+        $Out = Join-Path -Path $Folder -ChildPath "Out"
+        $null = New-Item -ItemType Directory -Path $Out -Force
+        $Copy = Join-Path -Path $Folder -ChildPath $script:OZOScriptName
+        Copy-Item -LiteralPath $script:OZOScriptPath -Destination $Copy
+        $State = Join-Path -Path $Folder -ChildPath "state.json"
+        Set-Content -LiteralPath $State -Value (@{ Directory = $script:Directory } | ConvertTo-Json -Depth 6) -Encoding Ascii
+        $LogPath = Join-Path -Path $Folder -ChildPath "calls.log"
+        $Wrapper = Join-Path -Path $Folder -ChildPath "caller.ps1"
+        Set-Content -LiteralPath $Wrapper -Encoding Ascii -Value @(
+            ("& '" + ($Copy -replace "'", "''") + "' -Path '" + ((Join-Path -Path $Folder -ChildPath "Missing") -replace "'", "''") + "' -OutDir '" + ($Out -replace "'", "''") + "'"),
+            "Write-Output (""LASTEXITCODE="" + `$LASTEXITCODE)"
+        )
+        $Result = Start-OZOTestProcess -Path $Wrapper -LogPath $LogPath -StatePath $State -WorkingDirectory $Folder
+        $Result.StdOut | Should -BeLike "*LASTEXITCODE=1*"
+        $Result.ExitCode | Should -Be 0
+        # Canary: the fake logger recorded the error, so the script ran against the fakes
+        @(Get-Content -LiteralPath $LogPath | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.Kind -eq "Log" -and $_.Name -eq "Error" }).Count | Should -BeGreaterThan 0
+    }
     It "logs a warning, writes no workbook and exits with 0 when the path holds no items" {
         $Run = Invoke-OZOScriptUnderTest -Items @() -State @{ Directory = $script:Directory }
         $Run.ExitCode | Should -Be 0
@@ -340,7 +361,7 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
     BeforeAll {
         # Item names and AD-sourced values that start with =, +, - or @, or look like a URL
         $Directory = New-OZOTestDirectory
-        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Evil User"; Sam = "=cmd|calc"; Given = "@SUM(1)"; Surname = "-2+3"; Email = "https://phish.example/login"; Enabled = $true }
+        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Evil User"; Sam = "=cmd|calc"; Given = "@SUM(1)"; Surname = "-7"; Email = "https://phish.example/login"; Enabled = $true }
         $Directory["S-1-5-21-1-2-3-2003"] = @{ Class = "group"; Name = "=Evil Group" }
         $script:Run = Invoke-OZOScriptUnderTest -Items @("=1+1", "+1", "-5", "@x", "Plain") -State @{
             Directory = $Directory
@@ -361,7 +382,7 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
         $Row[0].Account | Should -BeOfType [String]
         $Row[0].'First Name' | Should -Be "@SUM(1)"
         $Row[0].'Last Name' | Should -BeOfType [String]
-        $Row[0].'Last Name' | Should -Be "-2+3"
+        $Row[0].'Last Name' | Should -BeExactly "-7"
     }
     It "writes a group name that starts with = as literal text" {
         @(Get-OZOTestSheet -Run $script:Run -Name "Groups" | ForEach-Object { $_.'Group Name' }) | Should -Be @("=Evil Group")
@@ -394,6 +415,21 @@ Describe "Text starting with a tab or a carriage return (1.1.1)" {
         $Row.Count | Should -Be 1
         $Row[0].'First Name' | Should -BeOfType [String]
         $Row[0].'First Name' | Should -BeExactly $Text
+    }
+}
+
+Describe "The module path that the child processes get" {
+    It "lists every folder that a child process of this PowerShell searches, so the check for installed modules below sees them all" {
+        $Expected = @((Get-OZOTestModulePath) -split ";")
+        $OldPath = $env:PSModulePath
+        Try {
+            $env:PSModulePath = ($Expected -join ";")
+            $Child = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command '$env:PSModulePath') -join ";"
+        } Finally {
+            $env:PSModulePath = $OldPath
+        }
+        @($Child -split ";" | Where-Object { $_ -ne "" }).Count | Should -BeGreaterThan 0
+        @($Child -split ";" | Where-Object { $_ -ne "" -and $Expected -notcontains $_.TrimEnd("\") }) | Should -BeNullOrEmpty
     }
 }
 

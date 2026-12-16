@@ -25,6 +25,36 @@ Describe "Test safety" {
     It "refuses to load the fakes outside the test suite" {
         { Import-Module -Name $script:OZOFakesPath -ErrorAction Stop } | Should -Throw "*only for the unit tests*"
     }
+    It "has fake Export-Excel write cells as ImportExcel 7.8.10 does, without NoHyperLinkConversion, so the CWE-1236 tests can fail" {
+        # Loads the fakes in this session with their own log and state, and reads back the one row they record as JSON, which keeps a number as a number
+        $Names = @("OZO_TEST_LOG", "OZO_TEST_STATE", "OZO_TEST_ROOT")
+        $Old = @{}
+        ForEach ($Name in $Names) { $Old[$Name] = [Environment]::GetEnvironmentVariable($Name) }
+        $Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString("N"))
+        $null = New-Item -ItemType Directory -Path $Folder
+        $env:OZO_TEST_LOG = Join-Path -Path $Folder -ChildPath "calls.log"
+        $env:OZO_TEST_STATE = Join-Path -Path $Folder -ChildPath "state.json"
+        $env:OZO_TEST_ROOT = [System.IO.Path]::GetFullPath([String]$TestDrive)
+        Set-Content -LiteralPath $env:OZO_TEST_STATE -Value "{}" -Encoding Ascii
+        Try {
+            Import-Module -Name $script:OZOFakesPath -Force -ErrorAction Stop
+            [PSCustomObject]@{ A = "-5"; B = "https://example.invalid/"; C = "=1+1"; D = "Denver" } | OZOFakes\Export-Excel -Path (Join-Path -Path $Folder -ChildPath "fake.xlsx") -WorksheetName "Control"
+            $Record = @(Get-Content -LiteralPath $env:OZO_TEST_LOG | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.Kind -eq "Sheet" })
+        } Finally {
+            Remove-Module -Name "OZOFakes" -Force -ErrorAction SilentlyContinue
+            ForEach ($Name in $Names) { [Environment]::SetEnvironmentVariable($Name, $Old[$Name]) }
+        }
+        $Record.Count | Should -Be 1
+        $Record[0].Data.NoHyperLinkConversion | Should -BeNullOrEmpty
+        # The fake wrote -5 as a Double; JSON keeps it as a number, not text, though Windows PowerShell 5.1 reads it back as Int32
+        $Record[0].Data.Rows | Should -Match '^\{"A":-5(\.0)?,'
+        $Cells = $Record[0].Data.Rows | ConvertFrom-Json
+        $Cells.A | Should -BeOfType [System.ValueType]
+        $Cells.A | Should -Be -5
+        $Cells.B.Hyperlink | Should -BeExactly "https://example.invalid/"
+        $Cells.C.Formula | Should -BeExactly "1+1"
+        $Cells.D | Should -BeExactly "Denver"
+    }
 }
 
 Describe "Script file" {

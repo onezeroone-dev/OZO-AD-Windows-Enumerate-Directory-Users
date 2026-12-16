@@ -45,23 +45,32 @@ Describe "The real Export-Excel, with ConvertTo-OZOExcelLiteral (CWE-1236)" {
     BeforeEach {
         If ($script:ImportExcel.Count -eq 0) { Set-ItResult -Skipped -Because "ImportExcel isn't installed" }
     }
-    It "writes <Text> as plain text, with no formula and no hyperlink" -ForEach @(
-        @{ Text = "=1+1" }
-        @{ Text = "@SUM(A1)" }
-        @{ Text = "+1+1" }
-        @{ Text = "-5" }
-        @{ Text = "https://example.invalid/" }
+    It "writes <Label> as plain text, with no formula and no hyperlink" -ForEach @(
+        @{ Label = "=1+1"; Text = "=1+1" }
+        @{ Label = "@SUM(A1)"; Text = "@SUM(A1)" }
+        @{ Label = "+1+1"; Text = "+1+1" }
+        @{ Label = "-5"; Text = "-5" }
+        @{ Label = "https://example.invalid/"; Text = "https://example.invalid/" }
+        @{ Label = "a tab then 5"; Text = "`t5" }
+        @{ Label = "a carriage return then 5"; Text = "`r5" }
     ) {
         $Cells = Export-OZOTestWorkbook -Values @{ Office = $Text }
         $Cells["Office"].Formula | Should -BeNullOrEmpty
         $Cells["Office"].Hyperlink | Should -BeNullOrEmpty
         $Cells["Office"].Value | Should -BeOfType [String]
-        $Cells["Office"].Value | Should -BeExactly $Text
+        # A workbook's XML is read back with each carriage return as a line feed, so "`r5" comes back as "`n5", still text
+        $Cells["Office"].Value | Should -BeExactly ($Text -replace "`r", "`n")
     }
-    It "writes a formula and a hyperlink without the guards, so the test above can fail" {
-        $Cells = Export-OZOTestWorkbook -Values @{ Office = "=1+1"; Web = "https://example.invalid/" } -NoGuard
+    It "writes a formula, a hyperlink and numbers without the guards, so the test above can fail" {
+        $Cells = Export-OZOTestWorkbook -Values @{ Office = "=1+1"; Web = "https://example.invalid/"; Minus = "-5"; Tab = "`t5"; Return = "`r5" } -NoGuard
         $Cells["Office"].Formula | Should -Not -BeNullOrEmpty
         $Cells["Web"].Hyperlink | Should -Not -BeNullOrEmpty
+        $Cells["Minus"].Value | Should -BeOfType [Double]
+        $Cells["Minus"].Value | Should -Be -5
+        $Cells["Tab"].Value | Should -BeOfType [Double]
+        $Cells["Tab"].Value | Should -Be 5
+        $Cells["Return"].Value | Should -BeOfType [Double]
+        $Cells["Return"].Value | Should -Be 5
     }
     It "keeps dates, numbers and ordinary text as they were, through the guard" {
         $Date = [DateTime]::new(2026, 12, 13, 9, 30, 0)

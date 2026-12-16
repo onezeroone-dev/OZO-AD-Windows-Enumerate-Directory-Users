@@ -86,7 +86,7 @@ Function Get-OZODevCommandText {
 Function Get-OZOTestModulePath {
     <#
         .SYNOPSIS
-        Returns a PSModulePath of the given folders followed only by PowerShell's own module folders; PowerShell 7 puts its user and Program Files folders first unless they are listed.
+        Returns a PSModulePath of the given folders followed only by PowerShell's own module folders; PowerShell 7 puts its user and Program Files folders first, and Windows PowerShell 5.1 its Program Files folder, unless they are listed, so they are listed here for the tests that check them for installed modules.
     #>
     [CmdletBinding()]
     [OutputType([String])]
@@ -95,6 +95,8 @@ Function Get-OZOTestModulePath {
     If ($PSVersionTable.PSEdition -eq "Core") {
         $ModulePath += (Join-Path -Path ([Environment]::GetFolderPath("MyDocuments")) -ChildPath "PowerShell\Modules")
         $ModulePath += (Join-Path -Path $env:ProgramFiles -ChildPath "PowerShell\Modules")
+    } Else {
+        $ModulePath += (Join-Path -Path $env:ProgramFiles -ChildPath "WindowsPowerShell\Modules")
     }
     $ModulePath += (Join-Path -Path $PSHOME -ChildPath "Modules")
     return ($ModulePath -join ";")
