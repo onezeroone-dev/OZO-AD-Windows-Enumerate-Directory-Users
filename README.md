@@ -90,7 +90,7 @@ The script writes no objects to the pipeline. It writes one Excel workbook to `O
 ## Notes
 - The script changes nothing in Active Directory or on the file system, apart from writing the workbook and a temporary file that checks `OutDir` is writable. It reports only what the account running it can read.
 - Messages are logged even with `-WhatIf`, because writing to the event log doesn't support it.
-- Item names and Active Directory values that start with `=`, `+`, `-` or `@` are written as plain text, so Excel never runs them as formulas.
+- Item names and Active Directory values that start with `=`, `+`, `-`, `@`, a tab or a carriage return are written as plain text, so Excel never runs them as formulas or turns them into numbers.
 - If the output folder's name contains `[` or `]`, the report is written normally and Excel opens it, but ImportExcel 7.8.10 can't read it back: `Import-Excel` and `Open-ExcelPackage` treat the path as a wildcard pattern and report that the file can't be found.
 
 ## Personal data

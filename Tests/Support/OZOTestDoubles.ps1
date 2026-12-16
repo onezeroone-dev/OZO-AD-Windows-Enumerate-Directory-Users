@@ -45,6 +45,7 @@ $script:OZODevCommands = [Ordered]@{
     OZOStrings = @{ Repository = "OZOStrings-PowerShell-Module"; Commands = @("ConvertTo-OZOExcelLiteral") }
 }
 
+# Get-OZODevModulePath function
 Function Get-OZODevModulePath {
     <#
         .SYNOPSIS
@@ -52,80 +53,115 @@ Function Get-OZODevModulePath {
         .DESCRIPTION
         Looks in the folder named by the environment variable OZO_DEV_MODULE_ROOT, or else beside this repository (the Orchestrator layout), so the tests never fall back to a copy installed from the PowerShell Gallery.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([String])]
     Param ([Parameter(Mandatory = $true)][String]$Name)
+    # Set the folder that holds the development repositories, from OZO_DEV_MODULE_ROOT or else the folder above this repository
     $Root = $env:OZO_DEV_MODULE_ROOT
     If ([String]::IsNullOrEmpty($Root)) { $Root = [System.IO.Path]::GetFullPath((Join-Path -Path $script:OZORepoRoot -ChildPath "..")) }
+    # Set the path of the module's manifest in its repository
     $Manifest = Join-Path -Path $Root -ChildPath ($script:OZODevCommands[$Name].Repository + "\" + $Name + "\" + $Name + ".psd1")
+    # Determine if the manifest is missing; throw if it is
     If ((Test-Path -LiteralPath $Manifest -PathType Leaf) -eq $false) { throw ("The development copy of " + $Name + " isn't at " + $Manifest + ". Clone its repository beside this one, on its development branch, or set OZO_DEV_MODULE_ROOT to the folder that holds it.") }
+    # Get the module's entries in the script's #Requires statement and the version of the development copy
     $Required = @([System.Management.Automation.Language.Parser]::ParseFile((Join-Path -Path $script:OZORepoRoot -ChildPath $script:OZOScriptName), [ref]$null, [ref]$null).ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq $Name })
     $Version = [Version](Import-PowerShellDataFile -LiteralPath $Manifest).ModuleVersion
+    # Determine if the development copy is older than the minimum that the script requires; throw if it is
     If ($Required.Count -eq 1 -and $null -ne $Required[0].Version -and $Version -lt $Required[0].Version) { throw ("The development copy of " + $Name + " at " + $Manifest + " is version " + $Version + "; the script requires " + $Required[0].Version + ".") }
+    # Return
     return $Manifest
 }
 
+# Get-OZODevCommandText function
 Function Get-OZODevCommandText {
     <#
         .SYNOPSIS
         Returns the definitions of a module's commands, as written in its development copy.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([String])]
     Param ([Parameter(Mandatory = $true)][String]$Name)
+    # Parse the development copy's module file
     $Module = [System.IO.Path]::ChangeExtension((Get-OZODevModulePath -Name $Name), ".psm1")
     $Ast = [System.Management.Automation.Language.Parser]::ParseFile($Module, [ref]$null, [ref]$null)
+    # Iterate over the commands that the fake takes from the module; collect the text of each definition
     $Text = ForEach ($Command in $script:OZODevCommands[$Name].Commands) {
+        # Find the command's definition
         $Found = @($Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $Node.Name -eq $Command }, $false))
+        # Determine if the module defines the command other than once; throw if it does
         If ($Found.Count -ne 1) { throw ("The development copy of " + $Name + " defines " + $Command + " " + $Found.Count + " times, not once.") }
+        # Output the definition's text
         $Found[0].Extent.Text
     }
+    # Return
     return ($Text -join "`r`n`r`n")
 }
 
+# Get-OZOTestModulePath function
 Function Get-OZOTestModulePath {
     <#
         .SYNOPSIS
         Returns a PSModulePath of the given folders followed only by PowerShell's own module folders; PowerShell 7 puts its user and Program Files folders first, and Windows PowerShell 5.1 its Program Files folder, unless they are listed, so they are listed here for the tests that check them for installed modules.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([String])]
     Param ([Parameter(Mandatory = $false)][AllowEmptyCollection()][String[]]$Folder = @())
+    # Start with the given folders
     $ModulePath = @($Folder)
+    # Determine if this is PowerShell 7
     If ($PSVersionTable.PSEdition -eq "Core") {
+        # PowerShell 7; list its user and Program Files folders
         $ModulePath += (Join-Path -Path ([Environment]::GetFolderPath("MyDocuments")) -ChildPath "PowerShell\Modules")
         $ModulePath += (Join-Path -Path $env:ProgramFiles -ChildPath "PowerShell\Modules")
     } Else {
+        # Windows PowerShell 5.1; list its Program Files folder
         $ModulePath += (Join-Path -Path $env:ProgramFiles -ChildPath "WindowsPowerShell\Modules")
     }
+    # Add PowerShell's own module folder
     $ModulePath += (Join-Path -Path $PSHOME -ChildPath "Modules")
+    # Return
     return ($ModulePath -join ";")
 }
 
+# New-OZOTestModuleRoot function
 Function New-OZOTestModuleRoot {
     <#
         .SYNOPSIS
         Copies the fake modules to a new folder under the TestDrive, leaving out the modules named in Without and giving each module named in Version (a hashtable of name and version) that version, and returns the folder.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([String])]
     Param ([Parameter(Mandatory = $false)][String[]]$Without = @(), [Parameter(Mandatory = $false)][Hashtable]$Version = @{})
+    # Set the fake modules folder and a new folder beside it
     $Source = Join-Path -Path $TestDrive -ChildPath "Modules"
     $Root = Join-Path -Path $TestDrive -ChildPath ("Modules-" + [Guid]::NewGuid().ToString("N"))
+    # Iterate over the fake modules; copy each one that isn't left out, with its new version if one is given
     ForEach ($ModuleName in $script:OZOFakeModules.Keys) {
         If ($Without -contains $ModuleName) { Continue }
         $null = New-Item -ItemType Directory -Path $Root -Force
         Copy-Item -LiteralPath (Join-Path -Path $Source -ChildPath $ModuleName) -Destination (Join-Path -Path $Root -ChildPath $ModuleName) -Recurse -Force
         If ($Version.ContainsKey($ModuleName)) { New-ModuleManifest -Path (Join-Path -Path $Root -ChildPath ($ModuleName + "\" + $ModuleName + ".psd1")) -RootModule ($ModuleName + ".psm1") -ModuleVersion $Version[$ModuleName] -FunctionsToExport $script:OZOFakeModules[$ModuleName] -CmdletsToExport @() -AliasesToExport @() -VariablesToExport @() }
     }
+    # Return
     return $Root
 }
 
+# Start-OZOTestProcess function
 Function Start-OZOTestProcess {
     <#
         .SYNOPSIS
         Runs a script file in a new process of the same PowerShell edition, with the fake modules first on PSModulePath, and returns its exit code and output.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     Param (
@@ -165,6 +201,7 @@ Function Start-OZOTestProcess {
     return [PSCustomObject]@{ ExitCode = $Process.ExitCode; StdOut = $OutTask.Result; StdErr = $ErrTask.Result }
 }
 
+# New-OZOTestModules function
 Function New-OZOTestModules {
     <#
         .SYNOPSIS
@@ -204,6 +241,7 @@ Function New-OZOTestModules {
     }
 }
 
+# Invoke-OZOScriptUnderTest function
 Function Invoke-OZOScriptUnderTest {
     <#
         .SYNOPSIS
@@ -213,6 +251,8 @@ Function Invoke-OZOScriptUnderTest {
 
         ModuleRoot replaces the fake modules folder on the child's PSModulePath, for example with other versions of the modules. Returns an object with ExitCode, StdOut, StdErr, Records, Lookups, Log (Level and Message), Sheets (Name, Path, NoHyperLinkConversion and Rows), Share, Out and Run.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([PSCustomObject])]
     Param (
@@ -263,11 +303,14 @@ Function Invoke-OZOScriptUnderTest {
     }
 }
 
+# Get-OZOTestSheet function
 Function Get-OZOTestSheet {
     <#
         .SYNOPSIS
         Returns the rows of the named worksheet in a run, or nothing if the worksheet wasn't written.
     #>
+
+    # Parameters
     [CmdletBinding()]
     Param ([Parameter(Mandatory = $true)]$Run, [Parameter(Mandatory = $true)][String]$Name)
     $Sheet = @($Run.Sheets | Where-Object { $_.Name -eq $Name })
@@ -275,11 +318,14 @@ Function Get-OZOTestSheet {
     If ($Sheet.Count -eq 1) { return $Sheet[0].Rows }
 }
 
+# New-OZOTestDirectory function
 Function New-OZOTestDirectory {
     <#
         .SYNOPSIS
         Returns the standard fake directory: users, a disabled user, a group with members, a nested member that is a computer, and a group whose members can't be read.
     #>
+
+    # Parameters
     [CmdletBinding()]
     [OutputType([Hashtable])]
     Param ()

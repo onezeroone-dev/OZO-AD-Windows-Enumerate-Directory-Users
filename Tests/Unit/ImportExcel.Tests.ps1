@@ -1,7 +1,11 @@
-# Writes cells through the real ConvertTo-OZOExcelLiteral (from the development copy of OZOStrings) and the real Export-Excel, then reads the
-# workbook back, to pin how ImportExcel writes a StringBuilder (PaulBlart asked for this test, function consolidation, 2026-12). The other
-# tests use a fake Export-Excel that copies ImportExcel 7.8.10's rules; this one checks those rules against the installed ImportExcel. It
-# is skipped when ImportExcel isn't installed. It uses no fake modules and reaches no domain; the workbook is written under the TestDrive.
+<#
+    .SYNOPSIS
+    Checks ConvertTo-OZOExcelLiteral, and the cell rules that the fake Export-Excel copies, against the real ImportExcel module.
+    .DESCRIPTION
+    Writes cells through the real ConvertTo-OZOExcelLiteral, from the development copy of OZOStrings, and the real Export-Excel, then reads the workbook back, to pin how ImportExcel writes a StringBuilder. The other tests use a fake Export-Excel that copies the rules of ImportExcel 7.8.10; this file checks those rules against the installed ImportExcel. The tests are skipped when ImportExcel isn't installed. The file uses no fake modules and reaches no domain; the workbooks are written under the TestDrive.
+    .NOTES
+    PaulBlart asked for this test during the function consolidation in December 2026.
+#>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseDeclaredVarsMoreThanAssignments', '', Justification = 'Pester shares variables between BeforeAll and It.')]
 Param ()
 
@@ -61,6 +65,7 @@ Describe "The real Export-Excel, with ConvertTo-OZOExcelLiteral (CWE-1236)" {
         # A workbook's XML is read back with each carriage return as a line feed, so "`r5" comes back as "`n5", still text
         $Cells["Office"].Value | Should -BeExactly ($Text -replace "`r", "`n")
     }
+    # ImportExcel 7.8.10 writes +1+1 and @SUM(A1) as plain text even without the guard, so their rows above can't fail; this test shows that the other rows can
     It "writes a formula, a hyperlink and numbers without the guards, so the test above can fail" {
         $Cells = Export-OZOTestWorkbook -Values @{ Office = "=1+1"; Web = "https://example.invalid/"; Minus = "-5"; Tab = "`t5"; Return = "`r5" } -NoGuard
         $Cells["Office"].Formula | Should -Not -BeNullOrEmpty
