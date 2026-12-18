@@ -1,5 +1,7 @@
 # Status: resume here
 
+**1.1.2 on `development` (2026-12-18, not released):** fixes the Gallery package, which never listed ImportExcel as a dependency (it was in `.EXTERNALMODULEDEPENDENCIES`; see LOG.md and CHANGELOG 1.1.2). The suite has 99 tests. Next: Contesta's run, merge-release, publish, then check that the 1.1.2 nupkg lists ImportExcel.
+
 **Released: v1.1.1** (2026-12-18, PR #3, merge `ec235ca`, https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.1),
 consolidation Phase 4. **On the PowerShell Gallery, signed and verified**
 (2026-12-18): the human published it with OZO-Publish-PowerShell 2.0.2; the

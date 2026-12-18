@@ -1,5 +1,13 @@
 # Session log
 
+## 2026-12-18 (1.1.2 on `development`: ImportExcel missing from the Gallery package)
+
+- Agents: Pshelly (the human approved the fix). Every published version (1.0.0, 1.1.0, 1.1.1) listed ImportExcel in PSScriptInfo `.EXTERNALMODULEDEPENDENCIES`. PowerShellGet 2.2.5 leaves external modules out of the nuspec `<dependencies>` (`ValidateAndGet-ScriptDependencies`), so `Install-Script` never installed ImportExcel, and the script refused at `#Requires` (exit 1, nothing run). Verified from the downloaded nupkgs; the `-Version 5.1` on the `#Requires` line is harmless.
+- Fixed: `.EXTERNALMODULEDEPENDENCIES ActiveDirectory`, `.VERSION 1.1.2`, CHANGELOG row. ActiveDirectory must stay external: the Gallery has an unrelated `ActiveDirectory` 0.0.1 package.
+- New test `Tests/Unit/Script.Tests.ps1`, "[1.1.2] lists as external only ...": failed on the 1.1.1 line ("Expected $null or empty, but got 'ImportExcel'"), passes now.
+- Suite, unelevated, ImportExcel 7.8.10 scratch copy first on PSModulePath, Pester 6.2.0: **99 passed on 7.6.11**; **93 passed, 6 skipped on 5.1** (the `#Requires` refusal tests: OZO 1.10.0 and OZOStrings 1.5.0 are now installed in `C:\Program Files\WindowsPowerShell\Modules`). PSScriptAnalyzer with the settings file: 0 findings.
+- Next: Contesta's run, then merge-release and publish 1.1.2; check that the new nupkg lists ImportExcel.
+
 ## 2026-12-18 (release v1.1.1, consolidation Phase 4)
 
 - Agents: consultant (merge-release; the human approved the draft).

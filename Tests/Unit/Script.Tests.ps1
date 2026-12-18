@@ -75,6 +75,19 @@ Describe "Script file" {
         $script:Text | Should -Match "OZO \(1\.10\.0 or later\)"
         $script:Text | Should -Match "OZOStrings \(1\.5\.0 or later\)"
     }
+    It "[1.1.2] lists as external only the modules that aren't on the PowerShell Gallery, so installing the script installs the rest (1.1.1 listed ImportExcel)" {
+        # PowerShellGet leaves every module named in .EXTERNALMODULEDEPENDENCIES out of the package's dependencies, so Install-Script never installs it; the PowerShell Gallery has an unrelated package named ActiveDirectory, so ActiveDirectory must stay external
+        $NotOnGallery = @("ActiveDirectory", "DFSN", "DFSR", "Dism", "GroupPolicy")
+        $Line = [Regex]::Match($script:Text, '(?m)^[ \t]*\.EXTERNALMODULEDEPENDENCIES[ \t]*(.*?)[ \t]*\r?$')
+        $Line.Success | Should -BeTrue
+        $External = @($Line.Groups[1].Value -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+        $Required = @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { $_.Name })
+        # Every external module is a required module that isn't on the PowerShell Gallery, and every required module that isn't on the Gallery is external
+        @($External | Where-Object { $NotOnGallery -notcontains $_ -or $Required -notcontains $_ }) | Should -BeNullOrEmpty
+        @($Required | Where-Object { $NotOnGallery -contains $_ -and $External -notcontains $_ }) | Should -BeNullOrEmpty
+        # The required modules that aren't external become the package's dependencies
+        @($Required | Where-Object { $External -notcontains $_ }) | Should -Be @("ImportExcel", "OZO", "OZOFiles", "OZOLogger", "OZOStrings")
+    }
     It "uses the modules' functions instead of its own copies of them" {
         @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionMemberAst] }, $true) | ForEach-Object { $_.Name }) | Should -Not -Contain "ExcelText"
         $script:Text | Should -Not -Match "GetCommandLineArgs"

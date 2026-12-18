@@ -1,7 +1,7 @@
 #Requires -Modules ActiveDirectory,ImportExcel,@{ModuleName="OZO";ModuleVersion="1.10.0"},OZOFiles,OZOLogger,@{ModuleName="OZOStrings";ModuleVersion="1.5.0"} -Version 5.1
 
 <#PSScriptInfo
-    .VERSION 1.1.1
+    .VERSION 1.1.2
     .GUID 7465a5f8-752f-4b68-a91c-b681bc639e81
     .AUTHOR Andy Lievertz <alievertz@onezeroone.dev>
     .COMPANYNAME One Zero One
@@ -10,7 +10,7 @@
     .LICENSEURI https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/blob/main/LICENSE
     .PROJECTURI https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users
     .ICONURI
-    .EXTERNALMODULEDEPENDENCIES ActiveDirectory,ImportExcel
+    .EXTERNALMODULEDEPENDENCIES ActiveDirectory
     .REQUIREDSCRIPTS
     .EXTERNALSCRIPTDEPENDENCIES
     .RELEASENOTES https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/blob/main/CHANGELOG.md
