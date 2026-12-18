@@ -1,5 +1,12 @@
 # Session log
 
+## 2026-12-18 (Contesta: pre-merge run and audit of 1.1.2 at `7b22ef6`; green and sound)
+
+- Agents: Contesta. Code and tests not edited. Sibling dev modules on `development`: OZO-PowerShell-Module `b99a57e`, OZOStrings-PowerShell-Module `9e1c452`. ImportExcel 7.8.10 scratch copy first on `PSModulePath`; unelevated; Windows 11 10.0.26300, Pester 6.2.0.
+- Documented commands from the repo root: **pwsh 7.6.11: 99 passed, 0 skipped, exit 0. WinPS 5.1.26100.10248: 93 passed, 6 skipped, exit 0.** The 6 are the `#Requires` refusal and real-module `-File` tests, skipped because OZO 1.10.0 and OZOStrings 1.5.0 are installed for all users; they ran and passed on 7 here and on 5.1 at `3cd9aee`, and the script differs from `3cd9aee` only in `.VERSION` and `.EXTERNALMODULEDEPENDENCIES`, so acceptable for this release. A later change to `#Requires` needs a 5.1 host without those copies.
+- New test is sound: 15 mutants of the metadata (scratch copies, oracle `Test-ScriptFileInfo`, PowerShellGet 2.2.5). Killed: X01 re-add ImportExcel, X02 GroupPolicy external not required, X03 empty list, X04 space separator, X05 `, ` separator, X06 line removed, X07 OZO external, X08 `;` separator, X09 `+` separator, X11 GroupPolicy required not external, X14 new Gallery module required, X15 key in another case (false alarm: PowerShellGet accepts it). Survived, all equivalent (PowerShellGet reads the same): X10 second duplicate line, X12 GroupPolicy required and external, X13 `activedirectory` lower case. X01 and X04 also killed on 5.1.
+- Docs: KNOWLEDGE.md line 10 still describes 1.1.1's 93 tests; the suite has 99.
+
 ## 2026-12-18 (1.1.2 on `development`: ImportExcel missing from the Gallery package)
 
 - Agents: Pshelly (the human approved the fix). Every published version (1.0.0, 1.1.0, 1.1.1) listed ImportExcel in PSScriptInfo `.EXTERNALMODULEDEPENDENCIES`. PowerShellGet 2.2.5 leaves external modules out of the nuspec `<dependencies>` (`ValidateAndGet-ScriptDependencies`), so `Install-Script` never installed ImportExcel, and the script refused at `#Requires` (exit 1, nothing run). Verified from the downloaded nupkgs; the `-Version 5.1` on the `#Requires` line is harmless.
