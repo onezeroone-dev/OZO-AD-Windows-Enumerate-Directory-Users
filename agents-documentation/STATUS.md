@@ -1,8 +1,10 @@
 # Status: resume here
 
 **Released: v1.1.1** (2026-12-18, PR #3, merge `ec235ca`, https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.1),
-consolidation Phase 4. Not yet on the PowerShell Gallery when written: the
-human publishes with OZO-Publish-PowerShell 2.0.2, then the consultant verifies.
+consolidation Phase 4. **On the PowerShell Gallery, signed and verified**
+(2026-12-18): the human published it with OZO-Publish-PowerShell 2.0.2; the
+tool's `-VerifyOnly` says Verified, and the consultant's nupkg check passed
+(id, version, Valid Sectigo signature with timestamp, script equal to the tag).
 
 **1.1.1 on `development` (2026-12-16, not released):** Phase 2 of the Orchestrator function consolidation (`~/Git/Orchestrator/claude/plans/orchestrator-function-consolidation-plan-1.md`). The script uses OZO 1.10.0 and OZOStrings 1.5.0 (a new prerequisite) instead of its own copies; see CHANGELOG 1.1.1 and LOG.md. The human decided (2026-12-16) to rename the Invalid Objects column header from "Messasges" to "Messages" in 1.1.1; done, with a CHANGELOG line (DECISIONS.md, LOG.md). Tests (2026-12-16): 98 passed, 0 skipped with ImportExcel 7.8.10 on 7.6.11 and on 5.1. Next: Contesta audit; AD lab check of the workbook cells (Phase 3); release only after OZO 1.10.0 and OZOStrings 1.5.0 are on the Gallery (publication party); Commela for the README and help wording.
 
