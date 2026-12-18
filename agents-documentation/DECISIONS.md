@@ -30,7 +30,7 @@ The human was asleep and asked for best reasoning. Each is **for the human to re
 
 - **Built-in and well-known principals (Everyone, Authenticated Users, BUILTIN\Users):** still left out, as in 1.0.0. Proposal: an opt-in switch that lists them on Item Detail, since "open to everyone" is what readers most need.
 - **Hidden top-level items:** still skipped (`Get-ChildItem` without `-Force`), as in 1.0.0; OZOFiles skips hidden items below too. Proposal: opt-in `-IncludeHidden`.
-- **"Messasges" column on Invalid Objects:** spelling kept, because a consumer may read columns by name. Proposal: fix in a major version, or add a correctly spelt column beside it.
+- **"Messasges" column on Invalid Objects:** ~~spelling kept, because a consumer may read columns by name~~. **Reversed by the human, 2026-12-16:** renamed to "Messages" in 1.1.1; the human accepted the output change, and CHANGELOG 1.1.1 tells anyone reading the old column name to update.
 - **"Total size (GB)":** now correct (it was always 0) but not rounded. Proposal: round to 2 decimals.
 - **Objects of classes other than user and group** (computers, gMSAs, inetOrgPerson, foreign security principals) found directly on an ACL now appear on Invalid Objects as "ObjectClass X is not handled". This is what 1.0.0's code meant (`$this.Validates -eq $false` was meant to be an assignment); in practice 1.0.0 dropped them silently. Proposal: list computers and service accounts on their own sheet, and treat inetOrgPerson as a user.
 - **Group members that aren't users** (computers) still produce a message on Item Detail, as 1.0.0 meant to (Get-ADUser fails for them).

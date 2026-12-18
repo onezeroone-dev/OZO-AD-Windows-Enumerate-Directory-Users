@@ -86,13 +86,13 @@ Describe "Invalid Objects sheet" {
             Summaries   = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1103", "S-1-5-21-9-9-9-1500", "S-1-5-21-9-9-9-3000", "S-1-5-21-1-2-3-1104") } }
         }
         $script:Invalid = @(Get-OZOTestSheet -Run $script:Run -Name "Invalid Objects")
-        Function Get-InvalidMessage { Param ([String]$Sid) @($script:Invalid | Where-Object { $_.SID -eq $Sid } | ForEach-Object { $_.Messasges }) -join "; " }
+        Function Get-InvalidMessage { Param ([String]$Sid) @($script:Invalid | Where-Object { $_.SID -eq $Sid } | ForEach-Object { $_.Messages }) -join "; " }
     }
     It "exits with 0, because invalid SIDs are report content, not failures" {
         $script:Run.ExitCode | Should -Be 0
     }
-    It "keeps the version 1.0.0 columns, including the Messasges spelling" {
-        @($script:Invalid[0].PSObject.Properties.Name) | Should -Be @("SID", "Messasges")
+    It "[1.1.1] names the Invalid Objects columns SID and Messages (1.0.0 spelt it 'Messasges')" {
+        @($script:Invalid[0].PSObject.Properties.Name) | Should -Be @("SID", "Messages")
     }
     It "lists a disabled user on the Users sheet only, not on Invalid Objects (D7)" {
         @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1103" }).Count | Should -Be 0
@@ -152,7 +152,7 @@ Describe "Invalid Objects sheet" {
         @($Run.Lookups | Where-Object { $_.Name -eq "Get-ADUser" } | ForEach-Object { $_.Data.Identity }) | Should -Contain "S-1-5-21-1-2-3-1106"
         $Rows = @(Get-OZOTestSheet -Run $Run -Name "Invalid Objects" | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1106" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -Be "ObjectClass inetOrgPerson is not handled"
+        $Rows[0].Messages | Should -Be "ObjectClass inetOrgPerson is not handled"
         @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0].Messages | Should -Not -BeLike "*member of class*"
     }
 }
@@ -174,12 +174,12 @@ Describe "Users and groups that Get-ADObject finds but can't be read" {
     It "lists the user on Invalid Objects with the Get-ADUser error" {
         $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-1101" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -BeLike "Unable to get AD user object. Error message is: A referral was returned*"
+        $Rows[0].Messages | Should -BeLike "Unable to get AD user object. Error message is: A referral was returned*"
     }
     It "lists the group on Invalid Objects with the Get-ADGroup error" {
         $Rows = @($script:Invalid | Where-Object { $_.SID -eq "S-1-5-21-1-2-3-2001" })
         $Rows.Count | Should -Be 1
-        $Rows[0].Messasges | Should -BeLike "Unable to get AD group object. Error message is: A referral was returned*"
+        $Rows[0].Messages | Should -BeLike "Unable to get AD group object. Error message is: A referral was returned*"
     }
     It "doesn't expand the group or list its members" {
         @($script:Run.Lookups | Where-Object { $_.Name -eq "Get-ADGroupMember" }).Count | Should -Be 0
@@ -234,6 +234,17 @@ Describe "Directory summaries" {
         $Row = @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0]
         $Row.'Long paths' | Should -BeTrue
         $Row.'Problem paths' | Should -BeTrue
+    }
+    It "[1.1.1] writes a problem path's error message that starts with <Label> as text, which ConvertTo-OZOExcelLiteral guards (CWE-1236)" -ForEach @(
+        @{ Label = "="; Text = "=HYPERLINK(""http://example.com"",""Click"")" }
+        @{ Label = "- and a number"; Text = "-5" }
+    ) {
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = @{ Finance = @{ ProblemPaths = @(@{ Path = "C:\P\bad"; Error = $Text }) } } }
+        $Run.ExitCode | Should -Be 0
+        $Problem = @(Get-OZOTestSheet -Run $Run -Name "Problem Paths")
+        $Problem.Count | Should -Be 1
+        $Problem[0].'Error Message' | Should -BeOfType [String]
+        $Problem[0].'Error Message' | Should -BeExactly $Text
     }
     It "notes on the item when the summary reports that it can't be read" {
         $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = @{ Finance = @{ Validates = $false } } }
@@ -293,6 +304,27 @@ Describe "Path" {
         $Result.StdOut | Should -BeLike "*LASTEXITCODE=1*"
         $Result.ExitCode | Should -Be 1
     }
+    It "leaves the exit code to a calling script with another name, run with -File, that runs it with the call operator when the path doesn't exist" {
+        # The SetShouldExit guard is only for the process's own -File target; the calling script ends without exit, so its process exits with 0 unless the script under test set the code
+        $Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString("N"))
+        $Out = Join-Path -Path $Folder -ChildPath "Out"
+        $null = New-Item -ItemType Directory -Path $Out -Force
+        $Copy = Join-Path -Path $Folder -ChildPath $script:OZOScriptName
+        Copy-Item -LiteralPath $script:OZOScriptPath -Destination $Copy
+        $State = Join-Path -Path $Folder -ChildPath "state.json"
+        Set-Content -LiteralPath $State -Value (@{ Directory = $script:Directory } | ConvertTo-Json -Depth 6) -Encoding Ascii
+        $LogPath = Join-Path -Path $Folder -ChildPath "calls.log"
+        $Wrapper = Join-Path -Path $Folder -ChildPath "caller.ps1"
+        Set-Content -LiteralPath $Wrapper -Encoding Ascii -Value @(
+            ("& '" + ($Copy -replace "'", "''") + "' -Path '" + ((Join-Path -Path $Folder -ChildPath "Missing") -replace "'", "''") + "' -OutDir '" + ($Out -replace "'", "''") + "'"),
+            "Write-Output (""LASTEXITCODE="" + `$LASTEXITCODE)"
+        )
+        $Result = Start-OZOTestProcess -Path $Wrapper -LogPath $LogPath -StatePath $State -WorkingDirectory $Folder
+        $Result.StdOut | Should -BeLike "*LASTEXITCODE=1*"
+        $Result.ExitCode | Should -Be 0
+        # Canary: the fake logger recorded the error, so the script ran against the fakes
+        @(Get-Content -LiteralPath $LogPath | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.Kind -eq "Log" -and $_.Name -eq "Error" }).Count | Should -BeGreaterThan 0
+    }
     It "logs a warning, writes no workbook and exits with 0 when the path holds no items" {
         $Run = Invoke-OZOScriptUnderTest -Items @() -State @{ Directory = $script:Directory }
         $Run.ExitCode | Should -Be 0
@@ -340,7 +372,7 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
     BeforeAll {
         # Item names and AD-sourced values that start with =, +, - or @, or look like a URL
         $Directory = New-OZOTestDirectory
-        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Evil User"; Sam = "=cmd|calc"; Given = "@SUM(1)"; Surname = "-2+3"; Email = "https://phish.example/login"; Enabled = $true }
+        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Evil User"; Sam = "=cmd|calc"; Given = "@SUM(1)"; Surname = "-7"; Email = "https://phish.example/login"; Enabled = $true }
         $Directory["S-1-5-21-1-2-3-2003"] = @{ Class = "group"; Name = "=Evil Group" }
         $script:Run = Invoke-OZOScriptUnderTest -Items @("=1+1", "+1", "-5", "@x", "Plain") -State @{
             Directory = $Directory
@@ -361,7 +393,7 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
         $Row[0].Account | Should -BeOfType [String]
         $Row[0].'First Name' | Should -Be "@SUM(1)"
         $Row[0].'Last Name' | Should -BeOfType [String]
-        $Row[0].'Last Name' | Should -Be "-2+3"
+        $Row[0].'Last Name' | Should -BeExactly "-7"
     }
     It "writes a group name that starts with = as literal text" {
         @(Get-OZOTestSheet -Run $script:Run -Name "Groups" | ForEach-Object { $_.'Group Name' }) | Should -Be @("=Evil Group")
@@ -378,6 +410,78 @@ Describe "Formula and hyperlink text in the workbook (CWE-1236)" {
         $Run.StdErr | Should -BeNullOrEmpty
         @(Get-OZOTestSheet -Run $Run -Name "Item Detail")[0].Name | Should -Be "=1+1"
         ForEach ($Sheet in $Run.Sheets) { $Sheet.NoHyperLinkConversion | Should -BeNullOrEmpty }
+    }
+}
+
+Describe "Text starting with a tab or a carriage return (1.1.1)" {
+    It "[1.1.1] writes a user value that starts with a <Label> as text, which ConvertTo-OZOExcelLiteral guards, so number-like text stays text" -ForEach @(
+        @{ Label = "tab"; Text = "`t5" }
+        @{ Label = "carriage return"; Text = "`r5" }
+    ) {
+        $Directory = New-OZOTestDirectory
+        $Directory["S-1-5-21-1-2-3-1105"] = @{ Class = "user"; Name = "Tab User"; Sam = "tuser"; Given = $Text; Surname = "User"; Enabled = $true }
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $Directory; Summaries = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1105") } } }
+        $Run.ExitCode | Should -Be 0
+        $Row = @(Get-OZOTestSheet -Run $Run -Name "Users" | Where-Object { $_.Account -eq "tuser" })
+        $Row.Count | Should -Be 1
+        $Row[0].'First Name' | Should -BeOfType [String]
+        $Row[0].'First Name' | Should -BeExactly $Text
+    }
+}
+
+Describe "The module path that the child processes get" {
+    It "lists every folder that a child process of this PowerShell searches, so the check for installed modules below sees them all" {
+        $Expected = @((Get-OZOTestModulePath) -split ";")
+        $OldPath = $env:PSModulePath
+        Try {
+            $env:PSModulePath = ($Expected -join ";")
+            $Child = @(& (Get-Process -Id $PID).Path -NoProfile -NonInteractive -Command '$env:PSModulePath') -join ";"
+        } Finally {
+            $env:PSModulePath = $OldPath
+        }
+        @($Child -split ";" | Where-Object { $_ -ne "" }).Count | Should -BeGreaterThan 0
+        @($Child -split ";" | Where-Object { $_ -ne "" -and $Expected -notcontains $_.TrimEnd("\") }) | Should -BeNullOrEmpty
+    }
+}
+
+Describe "Exit codes with -File, for the modules in #Requires" {
+    BeforeAll {
+        $script:Summary = @{ Finance = @{ SIDs = @("S-1-5-21-1-2-3-1101") } }
+    }
+    It "exits with 1, without running, when <Label>" -ForEach @(
+        @{ Label = "OZO is 1.9.1, older than 1.10.0"; Without = @(); Version = @{ OZO = "1.9.1" }; Name = "OZO" }
+        @{ Label = "OZOStrings is 1.4.0, older than 1.5.0"; Without = @(); Version = @{ OZOStrings = "1.4.0" }; Name = "OZOStrings" }
+        @{ Label = "OZOStrings isn't installed"; Without = @("OZOStrings"); Version = @{}; Name = "OZOStrings" }
+    ) {
+        $Root = New-OZOTestModuleRoot -Without $Without -Version $Version
+        # A copy that meets the minimum in any folder the child searches (Windows PowerShell 5.1 adds Program Files) would answer #Requires instead; older copies can't, so they don't stop the test
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath (Get-OZOTestModulePath -Folder $Root) -Except $Root)
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
+        $Run = Invoke-OZOScriptUnderTest -State @{ Directory = $script:Directory; Summaries = $script:Summary } -ModuleRoot $Root
+        $Run.ExitCode | Should -Be 1
+        # No fake was called and nothing was logged, because PowerShell refused to start the script
+        $Run.Records.Count | Should -Be 0
+        @(Get-ChildItem -LiteralPath $Run.Out).Count | Should -Be 0
+        ($Run.StdOut + $Run.StdErr) | Should -Match ("\b" + $Name + "\b")
+    }
+    It "runs with the real OZO and OZOStrings from their development repositories, and exits with <Code> when <Label>" -ForEach @(
+        @{ Label = "the report succeeds"; Extra = @{}; Code = 0 }
+        @{ Label = "the workbook can't be written"; Extra = @{ ExportFails = "true" }; Code = 1 }
+        @{ Label = "the path doesn't exist"; Extra = @{ Missing = $true }; Code = 1 }
+    ) {
+        $Fakes = New-OZOTestModuleRoot -Without "OZO", "OZOStrings"
+        $Real = @("OZO", "OZOStrings" | ForEach-Object { Split-Path -Path (Split-Path -Path (Get-OZODevModulePath -Name $_) -Parent) -Parent })
+        $State = @{ Directory = $script:Directory; Summaries = $script:Summary }
+        If ($Extra.ContainsKey("ExportFails")) { $State["ExportFails"] = $Extra["ExportFails"] }
+        $Arguments = @("-Path", "{Share}", "-OutDir", "{Out}")
+        If ($Extra.ContainsKey("Missing")) { $Arguments = @("-Path", "{Run}\Missing", "-OutDir", "{Out}") }
+        $Qualifying = @(Get-OZOQualifyingModule -ModulePath (Get-OZOTestModulePath -Folder (@($Fakes) + $Real)) -Except (@($Fakes) + $Real))
+        If ($Qualifying.Count -gt 0) { Set-ItResult -Skipped -Because ("a copy that meets the minimum is installed where the child process looks: " + ($Qualifying -join ", ")) }
+        $Run = Invoke-OZOScriptUnderTest -ArgumentList $Arguments -State $State -ModuleRoot (@($Fakes) + $Real)
+        $Run.ExitCode | Should -Be $Code
+        # Canary: the fake logger answered, so the script ran against the fakes of the other modules
+        @($Run.Log | Where-Object { $_.Message -eq "Starting process." }).Count | Should -Be 1
+        If ($Code -eq 0) { @(Get-ChildItem -LiteralPath $Run.Out -Filter "*.xlsx").Count | Should -Be 1 }
     }
 }
 

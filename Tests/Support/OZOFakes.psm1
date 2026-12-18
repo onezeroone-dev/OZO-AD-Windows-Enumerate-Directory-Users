@@ -17,6 +17,8 @@
 
     The fake Export-Excel records each cell as the real one (ImportExcel 7.8.10) writes it: a string starting with = becomes an object with Formula, a string that is a well-formed absolute URI becomes an object with Hyperlink (unless NoHyperLinkConversion is *), a number-like string becomes a number, and any other object that isn't a value type becomes the text of its ToString().
 
+    To the OZO and OZOStrings copies, New-OZOTestModules appends the functions that the script takes from those modules (Test-OZOProcessScript and ConvertTo-OZOExcelLiteral), unchanged from their development copies.
+
     Each module calls a function while it loads, as the real ImportExcel does, which can make PowerShell ignore the code that a script run with -File gives to exit.
 #>
 
@@ -152,15 +154,15 @@ Function Get-ADGroupMember {
 }
 
 # ImportExcel
-# Returns a cell value as the real Export-Excel (ImportExcel 7.8.10, Public/Export-Excel.ps1) would write it, in the same order of checks
+# Returns a cell value as the real Export-Excel (ImportExcel 7.8.10, Public/Export-Excel.ps1) would write it, in the same order of checks; -notcontains, because -ne on an array filters it, and an array holding only $null is False, which turned both conversions off
 Function ConvertTo-FakeCell {
     Param ($Value, [String[]]$NoHyperLinkConversion, [String[]]$NoNumberConversion)
     If ($null -eq $Value -or $Value -is [System.ValueType]) { return $Value }
     If ($Value -isnot [String]) { return $Value.ToString() }
     If ($Value.Length -gt 0 -and $Value[0] -eq '=') { return [PSCustomObject]@{ Formula = ($Value -replace '^=', '') } }
-    If ($NoHyperLinkConversion -ne '*' -and [System.Uri]::IsWellFormedUriString($Value, [System.UriKind]::Absolute)) { return [PSCustomObject]@{ Hyperlink = $Value } }
+    If (@($NoHyperLinkConversion) -notcontains '*' -and [System.Uri]::IsWellFormedUriString($Value, [System.UriKind]::Absolute)) { return [PSCustomObject]@{ Hyperlink = $Value } }
     $Number = $null
-    If ($NoNumberConversion -ne '*' -and $Value -match '\d' -and [Double]::TryParse($Value, [System.Globalization.NumberStyles]::Any, [System.Globalization.NumberFormatInfo]::CurrentInfo, [Ref]$Number)) { return $Number }
+    If (@($NoNumberConversion) -notcontains '*' -and $Value -match '\d' -and [Double]::TryParse($Value, [System.Globalization.NumberStyles]::Any, [System.Globalization.NumberFormatInfo]::CurrentInfo, [Ref]$Number)) { return $Number }
     return $Value
 }
 

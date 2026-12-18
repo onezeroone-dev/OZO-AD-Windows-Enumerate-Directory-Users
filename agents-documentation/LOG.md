@@ -2,6 +2,57 @@
 
 Newest first. Use 3–6 lines per session.
 
+## 2026-12-17 (Contesta: pre-publication re-run at `3cd9aee`; green)
+
+- Agents: Contesta. Code and tests not edited. Sibling dev modules: OZO-PowerShell-Module `ae7fc37`, OZOStrings-PowerShell-Module `ae1c814` (D12 guard), both `development`.
+- Official run, unelevated, the documented commands from the repo root, with ImportExcel 7.8.10 (saved, not installed, in `%LOCALAPPDATA%\Temp\ozo-importexcel-scratch`) added to `PSModulePath`: **98 passed on Windows PowerShell 5.1.26100.10248 and PowerShell 7.6.11** (Pester 6.2.0, Windows 11 10.0.26300), exit 0, none skipped. All 9 real-ImportExcel tests ran.
+- Refusal: with only OZO 1.9.1 and OZOStrings 1.4.0 installed, the `#Requires` exit-code tests (`Tests/Unit/Behaviour.Tests.ps1:459`, `:479`) ran (none skipped) and passed.
+
+## 2026-12-16 AD lab run, consolidation Phase 3 (Linny)
+
+- Script 1.1.1 at `f24295b`, run on the AD lab **DC** (Windows Server 2025, WinPS 5.1.26100.1591; the client was busy) with ImportExcel 7.8.10, OZOLogger 1.2.1 and the dev OZO 1.10.0 (`4a3d60d`), OZOFiles 1.3.0 (`8ed31d2`) and OZOStrings 1.5.0 (`2159252`) for all users. Test tree and objects in a temporary OU, deleted afterwards. **All checks pass.**
+- **Invalid Objects header reads `SID`, `Messages`** (B1 `Messages`, not `Messasges`); the row is a deleted user's SID with "No object with this SID was found in the domain...".
+- Guard, read back with `[OfficeOpenXml.ExcelPackage]`: Item Detail names `=1+1`, `+SUM(1,2)`, `-2+3`, `@SUM(A1)`; Users Last/First Name `=1+1`, `+SUM(1,2)`, `@At`, `-Minus`, Email `https://example.invalid/mail1` and `=mail@example.invalid`; Groups `@P3 Group`: all String cells with the literal text, empty `.Formula`, no `.Hyperlink`. Ordinary values unchanged (`Ordinary`, paths, DateTime, Double, Boolean cells). A computer in the group was noted on Item Detail as designed.
+- Exit codes (`-File`): success 0; `-WhatIf` 0, no file; missing OutDir 1; missing Path 1. Log: `Starting process.`, `Wrote the report to ...`, `Process complete.`
+
+## 2026-12-16 Invalid Objects column renamed to "Messages"
+
+- Agents: Pshelly (briefed by the consultant).
+- The human decided to fix the `Messasges` header typo in 1.1.1 (the open question below is answered). Script, tests and CHANGELOG 1.1.1 updated; DECISIONS.md D4 entry marked reversed. `ConvertTo-OZOExcelLiteral` and the `Select-Object -Unique` order are unchanged. The column test asserts `@("SID","Messages")` and fails on the old code.
+- Tests, with ImportExcel 7.8.10 and the development OZO and OZOStrings: 98 passed, 0 skipped on 7.6.11 and on 5.1. Against the old script, 8 fail (every test that reads the column), including the column test. PSScriptAnalyzer clean.
+
+## 2026-12-16 Guards for the Invalid Objects and Problem Paths messages; version-aware 5.1 skip
+
+- Agents: Pshelly (briefed by the consultant).
+- Problem Paths `Error Message` (raw exception text) and Invalid Objects `Messasges` now go through `ConvertTo-OZOExcelLiteral`; the latter after `Select-Object -Unique`. CHANGELOG 1.1.1 has a line for the Error Message cell. New tests fail on the old code: an error message starting with `=` or `-5` stays text; the Invalid Objects guard is pinned in `Script.Tests.ps1`.
+- ~~**For the human:** the Invalid Objects column header is spelled `Messasges` (a typo since 1.0.0). It's kept, because renaming it would change the output; fixing it needs your decision.~~ Answered 2026-12-16: the human chose to rename it to `Messages` in 1.1.1 (entry above).
+- The `-File` exit-code tests now skip only for an installed copy that meets the `#Requires` minimum (`Get-OZOQualifyingModule`, which throws if no minimum is read, as in OZO-AD-Manage-Directory-Objects), so they run on 5.1 here.
+- Tests: 98 passed with ImportExcel 7.8.10, 89 passed and 9 skipped without, on 7.6.11 and 5.1. PSScriptAnalyzer clean.
+
+## 2026-12-16 Commela's follow-ups: Messages guard and test-double fix
+
+- Agents: Pshelly (briefed by the consultant).
+- Item Detail `Messages` cell now goes through `ConvertTo-OZOExcelLiteral`. Every message the script records starts with fixed script text, so the workbook doesn't change (no CHANGELOG line); the guard is defence in depth. New `Script.Tests.ps1` tests: the cell is guarded (fails on the old code) and every `$this.Messages.Add` argument starts with fixed text, not a formula character.
+- `New-OZOTestModuleRoot` creates its folder before the loop, so it exists even when every module is left out.
+- Tests: 95 passed (7.6.11) and 89 passed, 6 skipped (5.1, installed OZO copies) with ImportExcel 7.8.10; 86 passed, 9 skipped (7) and 80 passed, 15 skipped (5.1) without. PSScriptAnalyzer clean.
+
+## 2026-12-16 Function consolidation, Phase 2 (1.1.1)
+
+- Agents: Pshelly (briefed by the consultant)
+- Replaced `ExcelText` and the inline `-File` test with OZOStrings 1.5.0 `ConvertTo-OZOExcelLiteral` and OZO 1.10.0 `Test-OZOProcessScript`; `#Requires` OZO 1.10.0 and OZOStrings 1.5.0 (new). Cells starting with tab or CR are now wrapped too (CHANGELOG).
+- Tests: dev-module functions copied into the fakes; `#Requires` version tests; real-module run; PaulBlart's real ImportExcel test. Fixed a test-double bug: the fake `Export-Excel` compared arrays with `-ne` (`@($null) -ne '*'` is False), so it never turned number-like text into numbers or made hyperlinks without `NoHyperLinkConversion`; now `-notcontains`. 81 passed, 7 skipped on 7.6.11 and 5.1; 88 passed with ImportExcel 7.8.10. PSScriptAnalyzer clean.
+
+## 2026-12-13 Gallery publish verified
+
+- Agents: consultant
+- The human signed and published 1.1.0; the consultant checked the Gallery nupkg (ID, version, Valid signature with thumbprint 19427FB7...529D, timestamped) against `git archive` of v1.1.0: match. AD lab VMs shut down.
+
+## 2026-12-13 Release v1.1.0 (merge-release)
+
+- Agents: consultant
+- PR #2 squash-merged to main (ca375c1); release v1.1.0: https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.0. development rebuilt from main.
+- Next: the human signs and publishes 1.1.0 to the PowerShell Gallery; then the consultant verifies it.
+
 ## 2026-12-13 Third pass: the human's review and D7 (handoff)
 
 - Agents: consultant, Contesta, Linny

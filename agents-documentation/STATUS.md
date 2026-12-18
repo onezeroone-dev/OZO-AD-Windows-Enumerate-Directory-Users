@@ -1,5 +1,9 @@
 # Status: resume here
 
+**1.1.1 on `development` (2026-12-16, not released):** Phase 2 of the Orchestrator function consolidation (`~/Git/Orchestrator/claude/plans/orchestrator-function-consolidation-plan-1.md`). The script uses OZO 1.10.0 and OZOStrings 1.5.0 (a new prerequisite) instead of its own copies; see CHANGELOG 1.1.1 and LOG.md. The human decided (2026-12-16) to rename the Invalid Objects column header from "Messasges" to "Messages" in 1.1.1; done, with a CHANGELOG line (DECISIONS.md, LOG.md). Tests (2026-12-16): 98 passed, 0 skipped with ImportExcel 7.8.10 on 7.6.11 and on 5.1. Next: Contesta audit; AD lab check of the workbook cells (Phase 3); release only after OZO 1.10.0 and OZOStrings 1.5.0 are on the Gallery (publication party); Commela for the README and help wording.
+
+**v1.1.0 is released and on the PowerShell Gallery, signed and verified (2026-12-13):** the Gallery nupkg has the right ID and version, its signature is Valid with the recorded thumbprint `19427FB7...529D` and timestamped, and the script matches `git archive` of tag v1.1.0. This cycle is finished; nothing is waiting. The sections below describe the work before release.
+
 Last handoff: 2026-12-13, third pass (consultant, with Contesta and Linny)
 
 Version **1.1.0** is on `development`, brought to the house standard on 2026-12-13. The human reviewed and approved D2-D5 the same day and chose Linny's two proposals (DECISIONS D7, implemented; tests 72, Contesta green and sound; AD lab run 2 passed). **Ready for merge-release**, which the human asked for right after this handoff; then the human signs and publishes 1.1.0.

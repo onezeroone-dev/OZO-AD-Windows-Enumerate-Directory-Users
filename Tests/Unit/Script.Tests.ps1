@@ -12,7 +12,7 @@ BeforeAll {
 
 Describe "Test safety" {
     It "fakes every command that the script calls, except ones that are known to be harmless" {
-        $Harmless = @("ForEach-Object", "Get-ChildItem", "Get-Item", "Join-Path", "Select-Object", "Set-StrictMode", "Sort-Object", "Split-Path", "Test-Path", "Where-Object", "Get-Location", "Get-Command", "Convert-Path")
+        $Harmless = @("ForEach-Object", "Get-ChildItem", "Get-Item", "Join-Path", "Select-Object", "Set-StrictMode", "Sort-Object", "Test-Path", "Where-Object", "Get-Location", "Get-Command", "Convert-Path")
         $Fakes = @($script:OZOFakeModules.Values | ForEach-Object { $_ })
         $Names = @($script:Commands | ForEach-Object { $_.GetCommandName() } | Where-Object { $null -ne $_ } | Sort-Object -Unique)
         $Names.Count | Should -BeGreaterThan 10
@@ -24,6 +24,36 @@ Describe "Test safety" {
     }
     It "refuses to load the fakes outside the test suite" {
         { Import-Module -Name $script:OZOFakesPath -ErrorAction Stop } | Should -Throw "*only for the unit tests*"
+    }
+    It "has fake Export-Excel write cells as ImportExcel 7.8.10 does, without NoHyperLinkConversion, so the CWE-1236 tests can fail" {
+        # Loads the fakes in this session with their own log and state, and reads back the one row they record as JSON, which keeps a number as a number
+        $Names = @("OZO_TEST_LOG", "OZO_TEST_STATE", "OZO_TEST_ROOT")
+        $Old = @{}
+        ForEach ($Name in $Names) { $Old[$Name] = [Environment]::GetEnvironmentVariable($Name) }
+        $Folder = Join-Path -Path $TestDrive -ChildPath ([Guid]::NewGuid().ToString("N"))
+        $null = New-Item -ItemType Directory -Path $Folder
+        $env:OZO_TEST_LOG = Join-Path -Path $Folder -ChildPath "calls.log"
+        $env:OZO_TEST_STATE = Join-Path -Path $Folder -ChildPath "state.json"
+        $env:OZO_TEST_ROOT = [System.IO.Path]::GetFullPath([String]$TestDrive)
+        Set-Content -LiteralPath $env:OZO_TEST_STATE -Value "{}" -Encoding Ascii
+        Try {
+            Import-Module -Name $script:OZOFakesPath -Force -ErrorAction Stop
+            [PSCustomObject]@{ A = "-5"; B = "https://example.invalid/"; C = "=1+1"; D = "Denver" } | OZOFakes\Export-Excel -Path (Join-Path -Path $Folder -ChildPath "fake.xlsx") -WorksheetName "Control"
+            $Record = @(Get-Content -LiteralPath $env:OZO_TEST_LOG | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.Kind -eq "Sheet" })
+        } Finally {
+            Remove-Module -Name "OZOFakes" -Force -ErrorAction SilentlyContinue
+            ForEach ($Name in $Names) { [Environment]::SetEnvironmentVariable($Name, $Old[$Name]) }
+        }
+        $Record.Count | Should -Be 1
+        $Record[0].Data.NoHyperLinkConversion | Should -BeNullOrEmpty
+        # The fake wrote -5 as a Double; JSON keeps it as a number, not text, though Windows PowerShell 5.1 reads it back as Int32
+        $Record[0].Data.Rows | Should -Match '^\{"A":-5(\.0)?,'
+        $Cells = $Record[0].Data.Rows | ConvertFrom-Json
+        $Cells.A | Should -BeOfType [System.ValueType]
+        $Cells.A | Should -Be -5
+        $Cells.B.Hyperlink | Should -BeExactly "https://example.invalid/"
+        $Cells.C.Formula | Should -BeExactly "1+1"
+        $Cells.D | Should -BeExactly "Denver"
     }
 }
 
@@ -39,10 +69,37 @@ Describe "Script file" {
         @($Bytes | Where-Object { $_ -eq 13 }).Count | Should -Be $LF
         @(Get-Content -LiteralPath $script:OZOScriptPath | Where-Object { $_ -match '[ \t]+$' }).Count | Should -Be 0
     }
-    It "keeps the version 1.0.0 #Requires statement" {
-        @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { $_.Name }) | Should -Be @("ActiveDirectory", "ImportExcel", "OZO", "OZOFiles", "OZOLogger")
-        [String](@($script:Ast.ScriptRequirements.RequiredModules | Where-Object { $_.Name -eq "OZO" })[0].Version) | Should -Be "1.6.0"
+    It "requires the version 1.0.0 modules, with OZO 1.10.0, and OZOStrings 1.5.0 for the functions it takes from them" {
+        @($script:Ast.ScriptRequirements.RequiredModules | ForEach-Object { ($_.Name + " " + $_.Version).Trim() }) | Should -Be @("ActiveDirectory", "ImportExcel", "OZO 1.10.0", "OZOFiles", "OZOLogger", "OZOStrings 1.5.0")
         $script:Ast.ScriptRequirements.RequiredPSVersion | Should -Be ([Version]"5.1")
+        $script:Text | Should -Match "OZO \(1\.10\.0 or later\)"
+        $script:Text | Should -Match "OZOStrings \(1\.5\.0 or later\)"
+    }
+    It "uses the modules' functions instead of its own copies of them" {
+        @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.FunctionMemberAst] }, $true) | ForEach-Object { $_.Name }) | Should -Not -Contain "ExcelText"
+        $script:Text | Should -Not -Match "GetCommandLineArgs"
+        @($script:Commands | Where-Object { $_.GetCommandName() -eq "Test-OZOProcessScript" } | ForEach-Object { $_.Extent.Text }) | Should -Be @('Test-OZOProcessScript -ScriptPath $PSCommandPath')
+        @($script:Commands | Where-Object { $_.GetCommandName() -eq "ConvertTo-OZOExcelLiteral" }).Count | Should -Be 11
+        # The script still sets the exit code itself, which a module function must not do
+        $script:Text | Should -Match '\$Host\.SetShouldExit\(1\)'
+    }
+    It "[1.1.1] passes the Messages cell on Item Detail through ConvertTo-OZOExcelLiteral (CWE-1236)" {
+        # Both Item Detail rows (with and without a directory summary) build a Messages key
+        $Pairs = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.HashtableAst] }, $true) | ForEach-Object { $_.KeyValuePairs } | Where-Object { $_.Item1 -is [System.Management.Automation.Language.StringConstantExpressionAst] -and $_.Item1.Value -eq "Messages" })
+        $Pairs.Count | Should -Be 2
+        ForEach ($Pair in $Pairs) { $Pair.Item2.Extent.Text | Should -BeExactly '(ConvertTo-OZOExcelLiteral -Value ($_.Messages -Join "; "))' }
+    }
+    It "[1.1.1] passes the Messages cell on Invalid Objects through ConvertTo-OZOExcelLiteral, after Select-Object -Unique (CWE-1236)" {
+        # The messages can't start with untrusted text today (see the next test), so this pins the guard itself
+        $Pipelines = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.PipelineAst] -and $Node.Extent.Text -match 'WorksheetName "Invalid Objects"' }, $true))
+        $Pipelines.Count | Should -Be 1
+        $Pipelines[0].Extent.Text | Should -Match ([Regex]::Escape('Select-Object -Unique -Property') + '.*' + [Regex]::Escape('Select-Object -Property "SID",@{Name="Messages";Expression={(ConvertTo-OZOExcelLiteral -Value $_.Messages)}} | Export-Excel'))
+    }
+    It "[1.1.1] starts every message that it records with fixed script text, not a formula character, so a name never opens a Messages cell" {
+        # A message that started with a name or an error text would rely on the guard above alone; this pins the second line of defence
+        $Adds = @($script:Ast.FindAll({ Param ($Node) $Node -is [System.Management.Automation.Language.InvokeMemberExpressionAst] -and $Node.Member.Extent.Text -eq "Add" -and $Node.Expression.Extent.Text -eq '$this.Messages' }, $true))
+        $Adds.Count | Should -BeGreaterThan 0
+        ForEach ($Add in $Adds) { $Add.Arguments[0].Extent.Text | Should -Match '^\(?"[^=+\-@"]' }
     }
     It "sets strict mode" {
         $script:Text | Should -Match '(?m)^Set-StrictMode -Version Latest\r?$'
