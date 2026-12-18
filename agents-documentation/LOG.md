@@ -1,5 +1,9 @@
 # Session log
 
+## 2026-12-18 (consultant: release v1.1.2)
+
+- Merged PR #4 (squash `94aafb4`), tag and public release v1.1.2: https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.2. `development` rebuilt from `main`. Next: the human publishes with OZO-Publish-PowerShell; the consultant runs `-VerifyOnly` and checks that the nupkg lists ImportExcel.
+
 ## 2026-12-18 (Contesta: pre-merge run and audit of 1.1.2 at `7b22ef6`; green and sound)
 
 - Agents: Contesta. Code and tests not edited. Sibling dev modules on `development`: OZO-PowerShell-Module `b99a57e`, OZOStrings-PowerShell-Module `9e1c452`. ImportExcel 7.8.10 scratch copy first on `PSModulePath`; unelevated; Windows 11 10.0.26300, Pester 6.2.0.
