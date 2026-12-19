@@ -1,6 +1,6 @@
 # Status: resume here
 
-**Released: v1.1.2** (2026-12-18, PR #4, merge `94aafb4`, https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.2): fixes the Gallery package, which never listed ImportExcel as a dependency (it was in `.EXTERNALMODULEDEPENDENCIES`). Contesta green and sound (99 on 7; 93 pass, 6 skip on 5.1). **Next:** the human publishes; then `-VerifyOnly` and check that the 1.1.2 nupkg lists ImportExcel.
+**Released: v1.1.2** (2026-12-18, PR #4, merge `94aafb4`, https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.2): fixes the Gallery package, which never listed ImportExcel as a dependency (it was in `.EXTERNALMODULEDEPENDENCIES`). Contesta green and sound (99 on 7; 93 pass, 6 skip on 5.1). **On the PowerShell Gallery, signed and verified (2026-12-18):** OZO-Publish-PowerShell 2.1.0 `-VerifyOnly` says Verified, and the nuspec lists ImportExcel, OZO, OZOFiles, OZOLogger and OZOStrings. Nothing is waiting. Optional: unlist 1.1.1 and older (their packages don't install ImportExcel), the human's call. Docs nit (Contesta): KNOWLEDGE.md line 10 still says 93 tests; the suite has 99.
 
 **Released: v1.1.1** (2026-12-18, PR #3, merge `ec235ca`, https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.1),
 consolidation Phase 4. **On the PowerShell Gallery, signed and verified**

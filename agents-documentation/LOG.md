@@ -1,5 +1,9 @@
 # Session log
 
+## 2026-12-18 (consultant: 1.1.2 published and verified)
+
+- Agents: consultant. The human published 1.1.2 to the PowerShell Gallery. OZO-Publish-PowerShell 2.1.0 `-VerifyOnly`: Verified (package matches tag `v1.1.2`, every code file signed by the configured certificate), exit 0, and its module dependency check passed. The downloaded nupkg's nuspec lists ImportExcel, OZO, OZOFiles, OZOLogger and OZOStrings, so `Install-Script` now installs ImportExcel. Nothing waits in this repo.
+
 ## 2026-12-18 (consultant: release v1.1.2)
 
 - Merged PR #4 (squash `94aafb4`), tag and public release v1.1.2: https://github.com/onezeroone-dev/OZO-AD-Windows-Enumerate-Directory-Users/releases/tag/v1.1.2. `development` rebuilt from `main`. Next: the human publishes with OZO-Publish-PowerShell; the consultant runs `-VerifyOnly` and checks that the nupkg lists ImportExcel.
