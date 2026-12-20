@@ -1,5 +1,14 @@
 # Session log
 
+## 2026-12-19 (README credit: Claude only)
+
+Agents: the consultant, Commela (README edit), Lawra (wording review).
+- Acknowledgements in the root README now credits Claude (Anthropic) and Claude Code only,
+  not individual agents (the human's decision; wording rules in Orchestrator
+  `claude/agents/commela.md`). Contributors below stays the internal record.
+- Documentation only; no tests run. Before a release, check the credit's versions
+  ("Version N was" versus "and later") still match.
+
 ## 2026-12-18 (consultant: 1.1.2 published and verified)
 
 - Agents: consultant. The human published 1.1.2 to the PowerShell Gallery. OZO-Publish-PowerShell 2.1.0 `-VerifyOnly`: Verified (package matches tag `v1.1.2`, every code file signed by the configured certificate), exit 0, and its module dependency check passed. The downloaded nupkg's nuspec lists ImportExcel, OZO, OZOFiles, OZOLogger and OZOStrings, so `Install-Script` now installs ImportExcel. Nothing waits in this repo.
