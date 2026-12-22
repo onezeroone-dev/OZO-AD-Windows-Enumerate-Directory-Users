@@ -1,6 +1,8 @@
 # OZO AD Windows Enumerate Directory Users: onboarding plan (variant 1)
 
-Author: Pshelly, 2026-12-04. Status: draft, awaiting the human's approval.
+Status: **Done** 2026-12-13. M1 to M4 finished and v1.1.0 released; the lab tests and later work are in STATUS.md.
+
+Author: Pshelly, 2026-12-04.
 
 The script is read-only against AD and the file system and writes one Excel
 workbook. Its value is in being right about who has access, so the review

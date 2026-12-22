@@ -17,4 +17,4 @@ Legend: `[x]` done · `[~]` in progress · `[ ]` pending · `[-]` dropped
 
 | Plan file | Status | Notes |
 |---|---|---|
-| `plans/ozo-ad-windows-enumerate-directory-users-onboarding-plan-1.md` | Approved 2026-12-13 | Written by Pshelly 2026-12-04; approved by the human 2026-12-13 (DECISIONS D6); M2-M4 carried out 2026-12-13. |
+| `plans/ozo-ad-windows-enumerate-directory-users-onboarding-plan-1.md` | Done 2026-12-13 | Written by Pshelly 2026-12-04; approved by the human 2026-12-13 (DECISIONS D6); M2-M4 carried out 2026-12-13. |
